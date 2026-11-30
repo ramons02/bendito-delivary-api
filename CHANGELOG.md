@@ -4,6 +4,10 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 
 ## Não lançado
 
+Nada ainda.
+
+## v0.1.0 (2026-11-30)
+
 ### Corrigido
 * A resposta de erro interno não expõe mais a mensagem da exceção ao cliente: devolve texto fixo e registra o detalhe no log do servidor.
 
