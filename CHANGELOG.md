@@ -4,7 +4,8 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 
 ## Não lançado
 
-Nada ainda.
+### Adicionado
+* Esteira de testes no GitHub Actions: roda os testes unitários e de integração a cada pedido de merge e a cada envio para `main` ou `dev`.
 
 ## v0.1.0 (2026-11-30)
 
