@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: bendito-delivary-api
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: ${SERVER_PORT:8080}
+
+# Origens do front-end autorizadas a chamar a API, separadas por vírgula.
+cors:
+  origens: ${CORS_ORIGENS}

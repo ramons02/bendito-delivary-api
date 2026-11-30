@@ -1,0 +1,12 @@
+# Changelog
+
+Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da constituição. A tag é criada sobre `main` depois da publicação e a pedido do responsável.
+
+## Não lançado
+
+### Adicionado
+* Esqueleto da API em Java 25 com Spring Boot 4.1, na arquitetura `core` e `business`.
+* Módulo de cardápio de itens: listar, buscar, criar, alterar e inativar ou reativar, com nome único sem diferenciar maiúsculas de minúsculas.
+* Migration inicial da tabela de itens do cardápio, aplicada pelo Flyway.
+* Configuração por variáveis de ambiente, inclusive as origens permitidas do front-end.
+* Testes unitários, de integração com PostgreSQL real em container e de CORS.

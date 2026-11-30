@@ -1,0 +1,64 @@
+package br.com.beneditofogao.business.cardapio;
+
+import br.com.beneditofogao.core.repositories.AbstractRepository;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+
+@Repository("businessItemCardapioRepository")
+public class ItemCardapioRepositoryImpl extends AbstractRepository<ItemCardapioModel>
+        implements IItemCardapioRepository {
+
+    public ItemCardapioRepositoryImpl(JdbcTemplate jdbc) {
+        super(jdbc);
+    }
+
+    @Override
+    protected String getTableName() {
+        return "item_cardapio";
+    }
+
+    @Override
+    protected RowMapper<ItemCardapioModel> getRowMapper() {
+        return (rs, rowNum) -> {
+            ItemCardapioModel m = new ItemCardapioModel();
+            m.setId(rs.getLong("id"));
+            m.setNome(rs.getString("nome"));
+            m.setPreco(rs.getBigDecimal("preco"));
+            m.setAtivo(rs.getBoolean("ativo"));
+            Timestamp criacao = rs.getTimestamp("data_hora_criacao");
+            if (criacao != null) {
+                m.setDataHoraCriacao(new java.util.Date(criacao.getTime()));
+            }
+            return m;
+        };
+    }
+
+    @Override
+    public ItemCardapioModel salvar(ItemCardapioModel item) {
+        String sql = "INSERT INTO item_cardapio (nome, preco, data_hora_criacao, ativo) VALUES (?, ?, ?, true)";
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            // A coluna do id é pedida de forma explícita: o driver do PostgreSQL devolve a linha
+            // inteira com RETURN_GENERATED_KEYS, e o getKey() falharia.
+            var ps = connection.prepareStatement(sql, new String[] {"id"});
+            ps.setString(1, item.getNome());
+            ps.setBigDecimal(2, item.getPreco());
+            ps.setTimestamp(3, Timestamp.valueOf(LocalDateTime.now()));
+            return ps;
+        }, keyHolder);
+        item.setId(keyHolder.getKey().longValue());
+        item.setAtivo(true);
+        return item;
+    }
+
+    @Override
+    public void atualizar(ItemCardapioModel item) {
+        jdbc.update("UPDATE item_cardapio SET nome = ?, preco = ? WHERE id = ?",
+                item.getNome(), item.getPreco(), item.getId());
+    }
+}
