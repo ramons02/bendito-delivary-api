@@ -4,6 +4,9 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 
 ## Não lançado
 
+### Corrigido
+* A resposta de erro interno não expõe mais a mensagem da exceção ao cliente: devolve texto fixo e registra o detalhe no log do servidor.
+
 ### Adicionado
 * Esqueleto da API em Java 25 com Spring Boot 4.1, na arquitetura `core` e `business`.
 * Módulo de cardápio de itens: listar, buscar, criar, alterar e inativar ou reativar, com nome único sem diferenciar maiúsculas de minúsculas.
