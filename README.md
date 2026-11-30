@@ -61,6 +61,8 @@ Toda implementação ou correção entra com testes, como define o Artigo XI:
 * ponta a ponta da API, com PostgreSQL real
 * de tela, com Playwright, no repositório do front-end
 
+A esteira do GitHub Actions, em `.github/workflows/testes-api.yml`, roda `mvn verify` com Java 25 e PostgreSQL em container a cada pedido de merge e a cada envio para `main` ou `dev`.
+
 ## Configuração
 
 A aplicação é configurada por variáveis de ambiente. Os nomes e os modelos por ambiente ficam no repositório `bendito-delivary-infra`. Senhas e chaves não são gravadas em nenhum repositório.
