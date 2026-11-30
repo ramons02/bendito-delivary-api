@@ -61,7 +61,7 @@ Toda implementação ou correção entra com testes, como define o Artigo XI:
 * ponta a ponta da API, com PostgreSQL real
 * de tela, com Playwright, no repositório do front-end
 
-A esteira do GitHub Actions, em `.github/workflows/testes-api.yml`, roda `mvn verify` com Java 25 e PostgreSQL em container a cada pedido de merge e a cada envio para `main` ou `dev`.
+A esteira do GitHub Actions, em `.github/workflows/testes-api.yml`, roda `mvn verify` com Java 25 e PostgreSQL em container a cada pedido de merge e a cada envio para `main`.
 
 ## Configuração
 
