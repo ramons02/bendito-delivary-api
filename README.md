@@ -2,7 +2,7 @@
 
 Back-end do sistema de controle de caixa da marmitaria delivery Bendito Fogão. Expõe a API que o front-end consome e guarda os dados no PostgreSQL.
 
-Este repositório ainda não tem código. Ele foi criado para receber o back-end quando as histórias de usuário forem liberadas para implementação.
+O esqueleto da API está pronto, com o primeiro módulo, o cardápio de itens. Os demais módulos entram conforme as histórias de usuário forem liberadas.
 
 ## Tecnologia
 
@@ -17,16 +17,40 @@ Este repositório ainda não tem código. Ele foi criado para receber o back-end
 
 Segue o Artigo XII da constituição: pacotes `core` com as abstrações genéricas e `business` com um módulo por entidade, cada módulo com Controller, DTO, Model, Mapper, Repository, Service e Validation. O acesso a dados usa `JdbcTemplate` com SQL explícito, a exclusão é lógica e as migrations do banco são versionadas. O código segue os princípios SOLID.
 
-## Módulos previstos
+## Módulos
 
-Os módulos saem das histórias de usuário do repositório de documentação:
+Os módulos saem das histórias de usuário do repositório de documentação. Já feito:
 
-* Cardápio de itens
+* Cardápio de itens, em `/api/itens-cardapio`
+
+Previstos:
+
 * Pedidos e comanda da cozinha
 * Vendas e saídas do caixa
 * Painel do dia e fechamento com conferência cega
 * Histórico, totais por período e exportação
 * Login do administrador
+
+## Rodando
+
+Requer Java 25, Maven e, para os testes de integração, Docker em execução.
+
+```bash
+mvn verify      # testes unitários e de integração, com PostgreSQL em container
+mvn spring-boot:run
+```
+
+Para subir a API é preciso definir as variáveis `DB_URL`, `DB_USER`, `DB_PASSWORD` e `CORS_ORIGENS`. A lista completa, com `SERVER_PORT` e `TZ`, está em `variaveis.md` no repositório de infra. O banco precisa existir, e as tabelas são criadas pelas migrations ao subir.
+
+## Endpoints do cardápio
+
+| Método | Caminho | O que faz |
+|---|---|---|
+| GET | `/api/itens-cardapio` | Lista os itens ativos. Com `?inativos=true`, lista todos. |
+| GET | `/api/itens-cardapio/{id}` | Busca um item. |
+| POST | `/api/itens-cardapio` | Cria um item com `nome` e `preco`. |
+| PUT | `/api/itens-cardapio/{id}` | Altera nome e preço. |
+| PATCH | `/api/itens-cardapio/{id}/toggle-status` | Inativa ou reativa. Item não é excluído. |
 
 ## Testes
 
