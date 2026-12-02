@@ -1,0 +1,94 @@
+package br.com.beneditofogao.business.dia;
+
+import br.com.beneditofogao.core.AbstractIntegrationTest;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+
+/**
+ * Apoio das classes de integração da transição do dia. Cada teste começa e termina
+ * com as tabelas vazias, para que a restrição de um único dia em andamento não
+ * interfira no seguinte.
+ */
+abstract class DiaIntegrationTestBase extends AbstractIntegrationTest {
+
+    protected static final String ATUAL = "/api/v1/dias/atual";
+    protected static final String ENCERRAR = "/api/v1/dias/atual/encerrar";
+    protected static final String ENCERRADOS = "/api/v1/dias/encerrados";
+
+    @BeforeEach
+    void limparAntesDoTeste() {
+        limparTabelas();
+    }
+
+    @AfterEach
+    void limparDepoisDoTeste() {
+        limparTabelas();
+    }
+
+    protected void limparTabelas() {
+        jdbc.execute("DELETE FROM lancamento");
+        jdbc.execute("DELETE FROM dia");
+    }
+
+    protected DiaDTO criarDiaAtual() {
+        ResponseEntity<DiaDTO> resposta = restTemplate.getForEntity(url(ATUAL), DiaDTO.class);
+        return resposta.getBody();
+    }
+
+    protected Long lancar(Long diaId, String tipo, String valor) {
+        return jdbc.queryForObject("""
+                INSERT INTO lancamento (dia_id, tipo, valor, registrado_em, data_hora_criacao, ativo)
+                VALUES (?, ?, ?::numeric, now(), now(), true)
+                RETURNING id
+                """, Long.class, diaId, tipo, valor);
+    }
+
+    protected ResponseEntity<EncerramentoDiaDTO> encerrar(String diaId) {
+        return restTemplate.postForEntity(url(ENCERRAR), corpoComDiaId(diaId),
+                EncerramentoDiaDTO.class);
+    }
+
+    protected ResponseEntity<Map> encerrarComErro(String diaId) {
+        return restTemplate.postForEntity(url(ENCERRAR), corpoComDiaId(diaId), Map.class);
+    }
+
+    protected ResponseEntity<Map> encerrarSemCorpo() {
+        HttpHeaders cabecalhos = new HttpHeaders();
+        cabecalhos.setContentType(MediaType.APPLICATION_JSON);
+        return restTemplate.postForEntity(url(ENCERRAR),
+                new HttpEntity<>(null, cabecalhos), Map.class);
+    }
+
+    protected ResponseEntity<DiasEncerradosDTO> historico() {
+        return restTemplate.getForEntity(url(ENCERRADOS), DiasEncerradosDTO.class);
+    }
+
+    protected long contarDias() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM dia", Long.class);
+    }
+
+    protected long contarDiasEmAndamento() {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM dia WHERE estado = 'EM_ANDAMENTO'", Long.class);
+    }
+
+    protected String estadoDoDia(Long id) {
+        return jdbc.queryForObject("SELECT estado FROM dia WHERE id = ?", String.class, id);
+    }
+
+    protected String encerradoEmDoDia(Long id) {
+        return jdbc.queryForObject(
+                "SELECT encerrado_em::text FROM dia WHERE id = ?", String.class, id);
+    }
+
+    private HttpEntity<Map<String, String>> corpoComDiaId(String diaId) {
+        HttpHeaders cabecalhos = new HttpHeaders();
+        cabecalhos.setContentType(MediaType.APPLICATION_JSON);
+        return new HttpEntity<>(Map.of("diaId", diaId), cabecalhos);
+    }
+}
