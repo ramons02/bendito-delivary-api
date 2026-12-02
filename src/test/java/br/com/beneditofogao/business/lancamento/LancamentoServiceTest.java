@@ -164,6 +164,7 @@ class LancamentoServiceTest {
         venda.setValor(valor);
         venda.setCanal("WHATSAPP_BALCAO");
         venda.setFormaPagamento("DINHEIRO");
+        venda.setValorRecebido(valor);
         venda.setDescricao(descricao);
         return venda;
     }

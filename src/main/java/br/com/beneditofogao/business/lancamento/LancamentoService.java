@@ -3,6 +3,7 @@ package br.com.beneditofogao.business.lancamento;
 import br.com.beneditofogao.business.dia.DiaLancamentoGuard;
 import br.com.beneditofogao.business.dia.DiaModel;
 import br.com.beneditofogao.core.services.GenericService;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import org.springframework.stereotype.Service;
@@ -44,6 +45,12 @@ public class LancamentoService
         lancamento.setValor(validation.interpretarValor(dados.getValor()));
         lancamento.setCanal(validation.interpretarCanal(dados.getCanal()));
         lancamento.setFormaPagamento(validation.interpretarFormaPagamento(dados.getFormaPagamento()));
+        if (lancamento.getFormaPagamento() == FormaPagamento.DINHEIRO) {
+            // Troco em decimal exato, calculado só aqui. O troco enviado pela tela é ignorado.
+            BigDecimal recebido = validation.interpretarValorRecebido(dados.getValorRecebido());
+            lancamento.setValorRecebido(recebido);
+            lancamento.setTroco(recebido.subtract(lancamento.getValor()));
+        }
         lancamento.setDescricao(validation.normalizarDescricao(dados.getDescricao()));
         lancamento.setOrigem(OrigemLancamento.MANUAL);
         lancamento.setRegistradoEm(OffsetDateTime.now(relogio).withNano(0));

@@ -82,6 +82,7 @@ class LancamentoControllerIT extends LancamentoIntegrationTestBase {
 
         var maximo = vendaValida();
         maximo.put("valor", "99999.99");
+        maximo.put("valorRecebido", "99999.99");
         var respostaMaximo = registrar(dia.getId(), maximo);
 
         assertEquals(HttpStatus.CREATED, respostaMinimo.getStatusCode());

@@ -14,6 +14,8 @@ public class LancamentoDTO extends BaseDTO {
     private String valor;
     private String canal;
     private String formaPagamento;
+    private String valorRecebido;
+    private String troco;
     private String descricao;
     private String origem;
     private String registradoEm;
@@ -28,6 +30,10 @@ public class LancamentoDTO extends BaseDTO {
     public void setCanal(String canal) { this.canal = canal; }
     public String getFormaPagamento() { return formaPagamento; }
     public void setFormaPagamento(String formaPagamento) { this.formaPagamento = formaPagamento; }
+    public String getValorRecebido() { return valorRecebido; }
+    public void setValorRecebido(String valorRecebido) { this.valorRecebido = valorRecebido; }
+    public String getTroco() { return troco; }
+    public void setTroco(String troco) { this.troco = troco; }
     public String getDescricao() { return descricao; }
     public void setDescricao(String descricao) { this.descricao = descricao; }
     public String getOrigem() { return origem; }

@@ -22,6 +22,18 @@ public final class MensagensLancamento {
     public static final String DESCRICAO_LONGA =
             "A descrição deve ter no máximo 80 caracteres.";
 
+    public static final String VALOR_RECEBIDO_OBRIGATORIO =
+            "Informe quanto o cliente entregou, em reais.";
+    public static final String VALOR_RECEBIDO_SO_EM_DINHEIRO =
+            "O valor recebido só vale para pagamento em dinheiro.";
+    public static final String VALOR_RECEBIDO_INVALIDO =
+            "Informe um valor recebido válido, em reais.";
+    public static final String VALOR_RECEBIDO_CASAS_DECIMAIS = "Use no máximo duas casas decimais.";
+    public static final String VALOR_RECEBIDO_ACIMA_DO_LIMITE =
+            "O valor recebido deve ser de no máximo R$ 99.999,99.";
+    public static final String VALOR_RECEBIDO_MENOR_QUE_VENDA =
+            "O valor recebido é menor que o valor da venda.";
+
     public static final String DIA_NAO_ENCONTRADO = DiaMensagens.DIA_NAO_ENCONTRADO;
     public static final String DIA_ENCERRADO = DiaMensagens.DIA_ENCERRADO;
 

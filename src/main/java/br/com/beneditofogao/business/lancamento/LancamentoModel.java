@@ -22,6 +22,12 @@ public class LancamentoModel extends BaseModel {
     @Column(name = "forma_pagamento")
     private FormaPagamento formaPagamento;
 
+    @Column(name = "valor_recebido")
+    private BigDecimal valorRecebido;
+
+    @Column(name = "troco")
+    private BigDecimal troco;
+
     @Column(name = "descricao")
     private String descricao;
 
@@ -41,6 +47,10 @@ public class LancamentoModel extends BaseModel {
     public void setCanal(CanalVenda canal) { this.canal = canal; }
     public FormaPagamento getFormaPagamento() { return formaPagamento; }
     public void setFormaPagamento(FormaPagamento formaPagamento) { this.formaPagamento = formaPagamento; }
+    public BigDecimal getValorRecebido() { return valorRecebido; }
+    public void setValorRecebido(BigDecimal valorRecebido) { this.valorRecebido = valorRecebido; }
+    public BigDecimal getTroco() { return troco; }
+    public void setTroco(BigDecimal troco) { this.troco = troco; }
     public String getDescricao() { return descricao; }
     public void setDescricao(String descricao) { this.descricao = descricao; }
     public OrigemLancamento getOrigem() { return origem; }

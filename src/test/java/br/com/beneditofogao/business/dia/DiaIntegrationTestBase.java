@@ -45,11 +45,11 @@ abstract class DiaIntegrationTestBase extends AbstractIntegrationTest {
             return jdbc.queryForObject("""
                     INSERT INTO lancamento
                         (dia_id, tipo, valor, canal, forma_pagamento, origem,
-                         registrado_em, data_hora_criacao, ativo)
+                         registrado_em, data_hora_criacao, valor_recebido, troco, ativo)
                     VALUES (?, ?, ?::numeric, 'WHATSAPP_BALCAO', 'DINHEIRO', 'MANUAL',
-                            now(), now(), true)
+                            now(), now(), ?::numeric, 0, true)
                     RETURNING id
-                    """, Long.class, diaId, tipo, valor);
+                    """, Long.class, diaId, tipo, valor, valor);
         }
         return jdbc.queryForObject("""
                 INSERT INTO lancamento (dia_id, tipo, valor, origem, registrado_em,

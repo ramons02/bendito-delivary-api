@@ -23,6 +23,7 @@ public class LancamentoValidation extends GenericValidation<LancamentoDTO>
         validarValor(entrada);
         validarCanal(entrada);
         validarFormaPagamento(entrada);
+        validarValorRecebido(entrada);
         validarDescricao(entrada);
     }
 
@@ -76,6 +77,53 @@ public class LancamentoValidation extends GenericValidation<LancamentoDTO>
         if (FormaPagamento.de(entrada.getFormaPagamento()).isEmpty()) {
             throw campo("formaPagamento", MensagensLancamento.FORMA_PAGAMENTO_INVALIDA);
         }
+    }
+
+    /**
+     * Só é conferido depois de valor e forma de pagamento válidos, porque a regra
+     * depende dos dois. Ordem: presença ou proibição, formato, casas decimais, teto
+     * e menor que o valor da venda.
+     */
+    private void validarValorRecebido(LancamentoDTO entrada) {
+        boolean dinheiro = FormaPagamento.DINHEIRO.name().equals(entrada.getFormaPagamento());
+        String texto = entrada.getValorRecebido() == null ? null : entrada.getValorRecebido().trim();
+        boolean ausente = texto == null || texto.isEmpty();
+
+        if (!dinheiro) {
+            if (!ausente) {
+                throw campo("valorRecebido", MensagensLancamento.VALOR_RECEBIDO_SO_EM_DINHEIRO);
+            }
+            return;
+        }
+        if (ausente) {
+            throw campo("valorRecebido", MensagensLancamento.VALOR_RECEBIDO_OBRIGATORIO);
+        }
+        if (!VALOR_DECIMAL.matcher(texto).matches()) {
+            throw campo("valorRecebido", MensagensLancamento.VALOR_RECEBIDO_INVALIDO);
+        }
+        BigDecimal recebido;
+        try {
+            recebido = new BigDecimal(texto);
+        } catch (NumberFormatException e) {
+            throw campo("valorRecebido", MensagensLancamento.VALOR_RECEBIDO_INVALIDO);
+        }
+        if (recebido.scale() > 2) {
+            throw campo("valorRecebido", MensagensLancamento.VALOR_RECEBIDO_CASAS_DECIMAIS);
+        }
+        if (recebido.compareTo(VALOR_MAXIMO) > 0) {
+            throw campo("valorRecebido", MensagensLancamento.VALOR_RECEBIDO_ACIMA_DO_LIMITE);
+        }
+        if (recebido.compareTo(interpretarValor(entrada.getValor())) < 0) {
+            throw campo("valorRecebido", MensagensLancamento.VALOR_RECEBIDO_MENOR_QUE_VENDA);
+        }
+    }
+
+    @Override
+    public BigDecimal interpretarValorRecebido(String valorRecebido) {
+        if (valorRecebido == null || valorRecebido.isBlank()) {
+            return null;
+        }
+        return new BigDecimal(valorRecebido.trim()).setScale(2, RoundingMode.UNNECESSARY);
     }
 
     private void validarDescricao(LancamentoDTO entrada) {
