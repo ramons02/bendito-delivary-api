@@ -30,9 +30,9 @@ class LancamentoValidationTest {
     }
 
     @Test
-    void recusaTipoDiferenteDeVenda() {
+    void recusaTipoInexistente() {
         LancamentoDTO venda = vendaValida();
-        venda.setTipo("SAIDA");
+        venda.setTipo("OUTRO");
 
         FieldValidationException erro = recusa(venda);
 

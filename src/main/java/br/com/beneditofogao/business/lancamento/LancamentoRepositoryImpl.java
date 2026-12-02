@@ -47,6 +47,12 @@ public class LancamentoRepositoryImpl extends AbstractRepository<LancamentoModel
 
             m.setValorRecebido(rs.getBigDecimal("valor_recebido"));
             m.setTroco(rs.getBigDecimal("troco"));
+            String categoria = rs.getString("categoria");
+            m.setCategoria(categoria == null ? null : CategoriaSaida.valueOf(categoria));
+
+            String origemRecurso = rs.getString("origem_recurso");
+            m.setOrigemRecurso(origemRecurso == null ? null : OrigemRecurso.valueOf(origemRecurso));
+
             m.setDescricao(rs.getString("descricao"));
             m.setOrigem(OrigemLancamento.valueOf(rs.getString("origem")));
 
@@ -69,8 +75,9 @@ public class LancamentoRepositoryImpl extends AbstractRepository<LancamentoModel
         String sql = """
                 INSERT INTO lancamento
                     (dia_id, tipo, valor, canal, forma_pagamento, descricao, origem,
-                     registrado_em, data_hora_criacao, valor_recebido, troco, ativo)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true)
+                     registrado_em, data_hora_criacao, valor_recebido, troco,
+                     categoria, origem_recurso, ativo)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true)
                 """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(connection -> {
@@ -98,6 +105,16 @@ public class LancamentoRepositoryImpl extends AbstractRepository<LancamentoModel
             ps.setTimestamp(9, Timestamp.valueOf(LocalDateTime.now()));
             ps.setBigDecimal(10, lancamento.getValorRecebido());
             ps.setBigDecimal(11, lancamento.getTroco());
+            if (lancamento.getCategoria() == null) {
+                ps.setNull(12, Types.VARCHAR);
+            } else {
+                ps.setString(12, lancamento.getCategoria().name());
+            }
+            if (lancamento.getOrigemRecurso() == null) {
+                ps.setNull(13, Types.VARCHAR);
+            } else {
+                ps.setString(13, lancamento.getOrigemRecurso().name());
+            }
             return ps;
         }, keyHolder);
         lancamento.setId(keyHolder.getKey().longValue());

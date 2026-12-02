@@ -28,6 +28,12 @@ public class LancamentoModel extends BaseModel {
     @Column(name = "troco")
     private BigDecimal troco;
 
+    @Column(name = "categoria")
+    private CategoriaSaida categoria;
+
+    @Column(name = "origem_recurso")
+    private OrigemRecurso origemRecurso;
+
     @Column(name = "descricao")
     private String descricao;
 
@@ -51,6 +57,10 @@ public class LancamentoModel extends BaseModel {
     public void setValorRecebido(BigDecimal valorRecebido) { this.valorRecebido = valorRecebido; }
     public BigDecimal getTroco() { return troco; }
     public void setTroco(BigDecimal troco) { this.troco = troco; }
+    public CategoriaSaida getCategoria() { return categoria; }
+    public void setCategoria(CategoriaSaida categoria) { this.categoria = categoria; }
+    public OrigemRecurso getOrigemRecurso() { return origemRecurso; }
+    public void setOrigemRecurso(OrigemRecurso origemRecurso) { this.origemRecurso = origemRecurso; }
     public String getDescricao() { return descricao; }
     public void setDescricao(String descricao) { this.descricao = descricao; }
     public OrigemLancamento getOrigem() { return origem; }

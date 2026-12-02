@@ -4,5 +4,14 @@ import br.com.beneditofogao.core.services.IGenericService;
 
 public interface ILancamentoService extends IGenericService<LancamentoDTO> {
 
+    /**
+     * Ponto de entrada da rota de lançamentos: valida os campos conforme o tipo e
+     * despacha para a venda ou para a saída.
+     */
+    LancamentoDTO registrar(String diaId, LancamentoDTO entrada);
+
     LancamentoDTO registrarVenda(String diaId, LancamentoDTO entrada);
+
+    /** Grava uma saída já validada. Só é chamado por {@link #registrar}. */
+    LancamentoDTO registrarSaida(String diaId, LancamentoDTO entrada);
 }

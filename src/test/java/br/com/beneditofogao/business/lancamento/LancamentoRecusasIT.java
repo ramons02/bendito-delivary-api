@@ -18,8 +18,9 @@ class LancamentoRecusasIT extends LancamentoIntegrationTestBase {
     }
 
     @Test
-    void recusaTipoDiferenteDeVenda() {
-        assertRecusaCampo(venda("SAIDA", "32.50", "WHATSAPP_BALCAO", "DINHEIRO", null),
+    void recusaTipoInexistente() {
+        // Desde a HU-005, SAIDA é um tipo aceito: o exemplo de tipo inválido é OUTRO.
+        assertRecusaCampo(venda("OUTRO", "32.50", "WHATSAPP_BALCAO", "DINHEIRO", null),
                 "tipo", MensagensLancamento.TIPO_INVALIDO);
     }
 

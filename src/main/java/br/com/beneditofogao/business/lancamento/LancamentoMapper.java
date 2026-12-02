@@ -21,6 +21,8 @@ public class LancamentoMapper implements IGenericMapper<LancamentoModel, Lancame
         dto.setFormaPagamento(entity.getFormaPagamento() == null ? null : entity.getFormaPagamento().name());
         dto.setValorRecebido(valor(entity.getValorRecebido()));
         dto.setTroco(valor(entity.getTroco()));
+        dto.setCategoria(entity.getCategoria() == null ? null : entity.getCategoria().name());
+        dto.setOrigemRecurso(entity.getOrigemRecurso() == null ? null : entity.getOrigemRecurso().name());
         dto.setDescricao(entity.getDescricao());
         dto.setOrigem(entity.getOrigem() == null ? null : entity.getOrigem().name());
         dto.setRegistradoEm(entity.getRegistradoEm() == null
@@ -44,6 +46,10 @@ public class LancamentoMapper implements IGenericMapper<LancamentoModel, Lancame
         model.setFormaPagamento(dto.getFormaPagamento() == null
                 ? null
                 : FormaPagamento.valueOf(dto.getFormaPagamento()));
+        model.setCategoria(dto.getCategoria() == null ? null : CategoriaSaida.valueOf(dto.getCategoria()));
+        model.setOrigemRecurso(dto.getOrigemRecurso() == null
+                ? null
+                : OrigemRecurso.valueOf(dto.getOrigemRecurso()));
         model.setDescricao(dto.getDescricao());
         model.setOrigem(dto.getOrigem() == null ? null : OrigemLancamento.valueOf(dto.getOrigem()));
         return model;

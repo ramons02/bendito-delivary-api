@@ -96,15 +96,19 @@ public class DiaRepositoryImpl extends AbstractRepository<DiaModel> implements I
         return jdbc.queryForObject("""
                         SELECT COUNT(*) AS total_lancamentos,
                                COALESCE(SUM(valor) FILTER (WHERE tipo = 'VENDA'), 0) AS total_entradas,
-                               COALESCE(SUM(valor) FILTER (WHERE tipo = 'SAIDA'), 0) AS total_despesas
+                               COALESCE(SUM(valor) FILTER (
+                                   WHERE tipo = 'SAIDA' AND categoria <> 'SANGRIA'), 0) AS total_despesas,
+                               COALESCE(SUM(valor) FILTER (
+                                   WHERE tipo = 'SAIDA' AND categoria = 'SANGRIA'), 0) AS total_sangrias
                         FROM lancamento
                         WHERE dia_id = ? AND ativo = true
                         """,
                 (rs, rowNum) -> {
                     BigDecimal entradas = rs.getBigDecimal("total_entradas");
                     BigDecimal despesas = rs.getBigDecimal("total_despesas");
-                    // A sangria e o estorno sao acrescentados pelas HU-005 e HU-007.
-                    BigDecimal sangrias = BigDecimal.ZERO;
+                    // A sangria não é despesa e não entra no resultado (Art. VIII).
+                    // O estorno é acrescentado pela HU-007.
+                    BigDecimal sangrias = rs.getBigDecimal("total_sangrias");
                     return new DiaResumo(rs.getLong("total_lancamentos"), entradas, despesas,
                             sangrias, entradas.subtract(despesas));
                 }, diaId);
@@ -119,7 +123,11 @@ public class DiaRepositoryImpl extends AbstractRepository<DiaModel> implements I
                        COALESCE((SELECT SUM(l.valor) FROM lancamento l
                          WHERE l.dia_id = d.id AND l.ativo = true AND l.tipo = 'VENDA'), 0) AS total_entradas,
                        COALESCE((SELECT SUM(l.valor) FROM lancamento l
-                         WHERE l.dia_id = d.id AND l.ativo = true AND l.tipo = 'SAIDA'), 0) AS total_despesas
+                         WHERE l.dia_id = d.id AND l.ativo = true AND l.tipo = 'SAIDA'
+                           AND l.categoria <> 'SANGRIA'), 0) AS total_despesas,
+                       COALESCE((SELECT SUM(l.valor) FROM lancamento l
+                         WHERE l.dia_id = d.id AND l.ativo = true AND l.tipo = 'SAIDA'
+                           AND l.categoria = 'SANGRIA'), 0) AS total_sangrias
                 FROM dia d
                 WHERE d.estado = 'ENCERRADO' AND d.ativo = true
                 ORDER BY d.encerrado_em DESC, d.id DESC
@@ -128,8 +136,9 @@ public class DiaRepositoryImpl extends AbstractRepository<DiaModel> implements I
             DiaModel dia = getRowMapper().mapRow(rs, rowNum);
             BigDecimal entradas = rs.getBigDecimal("total_entradas");
             BigDecimal despesas = rs.getBigDecimal("total_despesas");
-            // A sangria e o estorno sao acrescentados pelas HU-005 e HU-007.
-            BigDecimal sangrias = BigDecimal.ZERO;
+            // A sangria não é despesa e não entra no resultado (Art. VIII).
+            // O estorno é acrescentado pela HU-007.
+            BigDecimal sangrias = rs.getBigDecimal("total_sangrias");
             DiaResumo resumo = new DiaResumo(rs.getLong("total_lancamentos"), entradas, despesas,
                     sangrias, entradas.subtract(despesas));
             return new DiaComResumo(dia, resumo);
