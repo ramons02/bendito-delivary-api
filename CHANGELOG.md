@@ -15,6 +15,20 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * Guarda `DiaLancamentoGuard`, que recusa escrita em dia encerrado ou que não é mais o dia em andamento, pronta para as rotas de lançamento das próximas histórias.
 * Mensagens fixas de recusa do contrato de transição do dia, conferidas por teste.
 * Totais de entradas, despesas, sangrias e resultado também na leitura do dia atual.
+* Registro de venda no dia em andamento em `POST /api/v1/dias/{diaId}/lancamentos`, com valor, canal, forma de pagamento e descrição opcional, origem `MANUAL` e horário do servidor, gravado em transação única depois da guarda do dia.
+* Recusas do registro com mensagens fixas por campo, na ordem `tipo`, `valor`, `canal`, `formaPagamento` e `descricao`, e recusa de venda em dia encerrado ou que não é mais o dia em andamento.
+* Migration V4 com canal, forma de pagamento, descrição e origem no lançamento, horário com fuso e restrições de valor e de códigos no banco.
+* Calculadora de troco na venda em dinheiro: o corpo passa a trazer `valorRecebido`, obrigatório em `DINHEIRO` e recusado nas demais formas, e a resposta traz `valorRecebido` e `troco`, calculado pelo servidor em decimal exato. O troco enviado pela tela é ignorado.
+* Seis mensagens fixas de recusa do valor recebido, conferidas na ordem presença, formato, casas decimais, teto e menor que a venda, entre a forma de pagamento e a descrição.
+* Migration V5 com `valor_recebido` e `troco` no lançamento e restrições de coerência no banco. As vendas em dinheiro já gravadas recebem o valor recebido igual ao valor e troco zero.
+* Registro de saída de caixa na mesma rota `POST /api/v1/dias/{diaId}/lancamentos`, com o tipo `SAIDA`, valor, categoria (pagamento de motoboy, compra de insumos, compra emergencial, outras despesas ou sangria), origem do recurso (gaveta ou conta/PIX) e descrição opcional. A sangria sem origem é gravada com a gaveta, e a sangria por conta/PIX é recusada. A saída da gaveta é aceita mesmo que o dinheiro em gaveta fique negativo.
+* Onze mensagens fixas novas para a saída e para os campos cruzados: os campos da venda são recusados na saída, e a categoria e a origem do recurso são recusadas na venda.
+* Migration V6 com `categoria` e `origem_recurso` no lançamento e restrições de coerência entre venda e saída no banco.
+* Totais do dia e do histórico com a sangria separada: despesas são as saídas que não são sangria, a sangria tem total próprio e não entra no resultado.
+
+### Mudou
+* A rota de lançamentos passa a aceitar o tipo `SAIDA`, e a venda que traga `categoria` ou `origemRecurso` passa a ser recusada.
+* A venda em dinheiro sem `valorRecebido` deixa de ser aceita, e o `valorRecebido` informado em outra forma de pagamento passa a ser recusado.
 
 ## v0.1.0 (2026-11-30)
 
