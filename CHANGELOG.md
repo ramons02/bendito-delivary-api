@@ -15,6 +15,9 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * Guarda `DiaLancamentoGuard`, que recusa escrita em dia encerrado ou que não é mais o dia em andamento, pronta para as rotas de lançamento das próximas histórias.
 * Mensagens fixas de recusa do contrato de transição do dia, conferidas por teste.
 * Totais de entradas, despesas, sangrias e resultado também na leitura do dia atual.
+* Registro de venda no dia em andamento em `POST /api/v1/dias/{diaId}/lancamentos`, com valor, canal, forma de pagamento e descrição opcional, origem `MANUAL` e horário do servidor, gravado em transação única depois da guarda do dia.
+* Recusas do registro com mensagens fixas por campo, na ordem `tipo`, `valor`, `canal`, `formaPagamento` e `descricao`, e recusa de venda em dia encerrado ou que não é mais o dia em andamento.
+* Migration V4 com canal, forma de pagamento, descrição e origem no lançamento, horário com fuso e restrições de valor e de códigos no banco.
 
 ## v0.1.0 (2026-11-30)
 

@@ -41,9 +41,20 @@ abstract class DiaIntegrationTestBase extends AbstractIntegrationTest {
     }
 
     protected Long lancar(Long diaId, String tipo, String valor) {
+        if ("VENDA".equals(tipo)) {
+            return jdbc.queryForObject("""
+                    INSERT INTO lancamento
+                        (dia_id, tipo, valor, canal, forma_pagamento, origem,
+                         registrado_em, data_hora_criacao, ativo)
+                    VALUES (?, ?, ?::numeric, 'WHATSAPP_BALCAO', 'DINHEIRO', 'MANUAL',
+                            now(), now(), true)
+                    RETURNING id
+                    """, Long.class, diaId, tipo, valor);
+        }
         return jdbc.queryForObject("""
-                INSERT INTO lancamento (dia_id, tipo, valor, registrado_em, data_hora_criacao, ativo)
-                VALUES (?, ?, ?::numeric, now(), now(), true)
+                INSERT INTO lancamento (dia_id, tipo, valor, origem, registrado_em,
+                                        data_hora_criacao, ativo)
+                VALUES (?, ?, ?::numeric, 'MANUAL', now(), now(), true)
                 RETURNING id
                 """, Long.class, diaId, tipo, valor);
     }
