@@ -1,14 +1,18 @@
 package br.com.beneditofogao.business.dia;
 
 import br.com.beneditofogao.core.repositories.AbstractRepository;
+import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -18,8 +22,12 @@ import org.springframework.stereotype.Repository;
 @Repository("businessDiaRepository")
 public class DiaRepositoryImpl extends AbstractRepository<DiaModel> implements IDiaRepository {
 
-    public DiaRepositoryImpl(JdbcTemplate jdbc) {
+    private final ZoneId fuso;
+
+    public DiaRepositoryImpl(JdbcTemplate jdbc,
+                             @Value("${app.fuso:America/Sao_Paulo}") String fuso) {
         super(jdbc);
+        this.fuso = ZoneId.of(fuso);
     }
 
     @Override
@@ -35,6 +43,8 @@ public class DiaRepositoryImpl extends AbstractRepository<DiaModel> implements I
             m.setDataInicio(rs.getObject("data_inicio", LocalDate.class));
             m.setHoraInicio(rs.getObject("hora_inicio", LocalTime.class));
             m.setEstado(EstadoDia.valueOf(rs.getString("estado")));
+            OffsetDateTime encerrado = rs.getObject("encerrado_em", OffsetDateTime.class);
+            m.setEncerradoEm(encerrado == null ? null : encerrado.atZoneSameInstant(fuso).toOffsetDateTime());
             m.setAtivo(rs.getBoolean("ativo"));
             Timestamp criacao = rs.getTimestamp("data_hora_criacao");
             if (criacao != null) {
@@ -53,10 +63,77 @@ public class DiaRepositoryImpl extends AbstractRepository<DiaModel> implements I
     }
 
     @Override
-    public long contarLancamentos(Long diaId) {
-        Long total = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM lancamento WHERE dia_id = ? AND ativo = true", Long.class, diaId);
-        return total == null ? 0L : total;
+    public Optional<DiaModel> buscarEmAndamentoParaAtualizacao() {
+        List<DiaModel> result = jdbc.query(
+                getSelectSql() + " WHERE estado = 'EM_ANDAMENTO' AND ativo = true"
+                        + " ORDER BY id LIMIT 1 FOR UPDATE",
+                getRowMapper());
+        return result.isEmpty() ? Optional.empty() : Optional.of(result.get(0));
+    }
+
+    @Override
+    public void encerrar(DiaModel dia) {
+        jdbc.update("UPDATE dia SET estado = 'ENCERRADO', encerrado_em = ?"
+                        + " WHERE id = ? AND estado = 'EM_ANDAMENTO'",
+                dia.getEncerradoEm(), dia.getId());
+    }
+
+    @Override
+    public DiaModel inserirNovoDia(DiaModel dia) {
+        return salvar(dia);
+    }
+
+    @Override
+    public boolean existeLancamento(Long diaId) {
+        Boolean existe = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM lancamento WHERE dia_id = ? AND ativo = true)",
+                Boolean.class, diaId);
+        return Boolean.TRUE.equals(existe);
+    }
+
+    @Override
+    public DiaResumo resumo(Long diaId) {
+        return jdbc.queryForObject("""
+                        SELECT COUNT(*) AS total_lancamentos,
+                               COALESCE(SUM(valor) FILTER (WHERE tipo = 'VENDA'), 0) AS total_entradas,
+                               COALESCE(SUM(valor) FILTER (WHERE tipo = 'SAIDA'), 0) AS total_despesas
+                        FROM lancamento
+                        WHERE dia_id = ? AND ativo = true
+                        """,
+                (rs, rowNum) -> {
+                    BigDecimal entradas = rs.getBigDecimal("total_entradas");
+                    BigDecimal despesas = rs.getBigDecimal("total_despesas");
+                    // A sangria e o estorno sao acrescentados pelas HU-005 e HU-007.
+                    BigDecimal sangrias = BigDecimal.ZERO;
+                    return new DiaResumo(rs.getLong("total_lancamentos"), entradas, despesas,
+                            sangrias, entradas.subtract(despesas));
+                }, diaId);
+    }
+
+    @Override
+    public List<DiaComResumo> listarEncerradosComResumo() {
+        String sql = """
+                SELECT d.*,
+                       (SELECT COUNT(*) FROM lancamento l
+                         WHERE l.dia_id = d.id AND l.ativo = true) AS total_lancamentos,
+                       COALESCE((SELECT SUM(l.valor) FROM lancamento l
+                         WHERE l.dia_id = d.id AND l.ativo = true AND l.tipo = 'VENDA'), 0) AS total_entradas,
+                       COALESCE((SELECT SUM(l.valor) FROM lancamento l
+                         WHERE l.dia_id = d.id AND l.ativo = true AND l.tipo = 'SAIDA'), 0) AS total_despesas
+                FROM dia d
+                WHERE d.estado = 'ENCERRADO' AND d.ativo = true
+                ORDER BY d.encerrado_em DESC, d.id DESC
+                """;
+        return jdbc.query(sql, (rs, rowNum) -> {
+            DiaModel dia = getRowMapper().mapRow(rs, rowNum);
+            BigDecimal entradas = rs.getBigDecimal("total_entradas");
+            BigDecimal despesas = rs.getBigDecimal("total_despesas");
+            // A sangria e o estorno sao acrescentados pelas HU-005 e HU-007.
+            BigDecimal sangrias = BigDecimal.ZERO;
+            DiaResumo resumo = new DiaResumo(rs.getLong("total_lancamentos"), entradas, despesas,
+                    sangrias, entradas.subtract(despesas));
+            return new DiaComResumo(dia, resumo);
+        });
     }
 
     @Override

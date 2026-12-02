@@ -36,7 +36,9 @@ class DiaMeiaNoiteTest {
         diaDeOntem.setAtivo(true);
 
         when(repository.buscarEmAndamento()).thenReturn(Optional.of(diaDeOntem));
-        when(repository.contarLancamentos(5L)).thenReturn(2L);
+        when(repository.resumo(5L)).thenReturn(new DiaResumo(
+                2L, new java.math.BigDecimal("20.00"), java.math.BigDecimal.ZERO,
+                java.math.BigDecimal.ZERO, new java.math.BigDecimal("20.00")));
 
         // 03:05 UTC de 3 de dezembro equivale a 00:05 em São Paulo.
         Clock depoisDaMeiaNoite =

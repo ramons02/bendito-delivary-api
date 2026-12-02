@@ -37,7 +37,7 @@ class DiaServiceDiaAnteriorTest {
     void marcaComoDataAnteriorQuandoODiaComecouOntem() {
         DiaModel ontem = dia(1L, LocalDate.of(2026, 12, 1));
         when(repository.buscarEmAndamento()).thenReturn(Optional.of(ontem));
-        when(repository.contarLancamentos(1L)).thenReturn(0L);
+        when(repository.resumo(1L)).thenReturn(DiaResumo.vazio());
 
         DiaDTO dto = service.buscarAtual();
 
@@ -49,7 +49,7 @@ class DiaServiceDiaAnteriorTest {
     void naoMarcaQuandoODiaComecouHoje() {
         DiaModel hoje = dia(2L, LocalDate.of(2026, 12, 2));
         when(repository.buscarEmAndamento()).thenReturn(Optional.of(hoje));
-        when(repository.contarLancamentos(2L)).thenReturn(0L);
+        when(repository.resumo(2L)).thenReturn(DiaResumo.vazio());
 
         DiaDTO dto = service.buscarAtual();
 
