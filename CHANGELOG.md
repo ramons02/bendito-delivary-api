@@ -9,6 +9,12 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * Dia de caixa em andamento criado no primeiro acesso, sem etapa de abertura: a leitura do dia atual cria o dia quando necessário, é idempotente e devolve data e horário reais de início, estado, indicador de dia iniciado em data anterior e quantidade de lançamentos.
 * Migration das tabelas `dia` e `lancamento`, com restrição de unicidade do dia em andamento no banco.
 * Relógio da aplicação com fuso do restaurante configurável por `APP_FUSO`.
+* Encerramento do dia em andamento em uma transação única: o dia vira `ENCERRADO` com o momento do encerramento e o novo dia nasce vazio, com a data e a hora locais do restaurante, na rota `POST /api/v1/dias/atual/encerrar`.
+* Histórico mínimo em `GET /api/v1/dias/encerrados`, do encerramento mais recente para o mais antigo, com quantidade de lançamentos, entradas, despesas, sangrias e resultado.
+* Migration V3 com a coluna `encerrado_em` e a restrição de coerência com o estado do dia.
+* Guarda `DiaLancamentoGuard`, que recusa escrita em dia encerrado ou que não é mais o dia em andamento, pronta para as rotas de lançamento das próximas histórias.
+* Mensagens fixas de recusa do contrato de transição do dia, conferidas por teste.
+* Totais de entradas, despesas, sangrias e resultado também na leitura do dia atual.
 
 ## v0.1.0 (2026-11-30)
 
