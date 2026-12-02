@@ -1,6 +1,7 @@
 package br.com.beneditofogao.business.dia;
 
 import br.com.beneditofogao.core.AbstractIntegrationTest;
+import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -105,6 +106,45 @@ abstract class DiaIntegrationTestBase extends AbstractIntegrationTest {
     protected String encerradoEmDoDia(Long id) {
         return jdbc.queryForObject(
                 "SELECT encerrado_em::text FROM dia WHERE id = ?", String.class, id);
+    }
+
+    protected ResponseEntity<ResumoDiaDTO> resumo(Object diaId) {
+        return restTemplate.getForEntity(url("/api/v1/dias/" + diaId + "/resumo"), ResumoDiaDTO.class);
+    }
+
+    protected ResponseEntity<Map> resumoComErro(String diaId) {
+        return restTemplate.getForEntity(url("/api/v1/dias/" + diaId + "/resumo"), Map.class);
+    }
+
+    /** Registra uma venda pela rota da HU-003, com o valor recebido igual ao valor quando em dinheiro. */
+    protected ResponseEntity<Map> registrarVenda(Long diaId, String valor, String formaPagamento) {
+        return registrarVenda(diaId, valor, formaPagamento, "DINHEIRO".equals(formaPagamento) ? valor : null);
+    }
+
+    protected ResponseEntity<Map> registrarVenda(Long diaId, String valor, String formaPagamento,
+                                                 String valorRecebido) {
+        Map<String, Object> corpo = new HashMap<>();
+        corpo.put("tipo", "VENDA");
+        corpo.put("valor", valor);
+        corpo.put("canal", "WHATSAPP_BALCAO");
+        corpo.put("formaPagamento", formaPagamento);
+        if (valorRecebido != null) {
+            corpo.put("valorRecebido", valorRecebido);
+        }
+        return restTemplate.postForEntity(url("/api/v1/dias/" + diaId + "/lancamentos"), corpo, Map.class);
+    }
+
+    /** Registra uma saída pela rota da HU-005. */
+    protected ResponseEntity<Map> registrarSaida(Long diaId, String valor, String categoria,
+                                                 String origemRecurso) {
+        Map<String, Object> corpo = new HashMap<>();
+        corpo.put("tipo", "SAIDA");
+        corpo.put("valor", valor);
+        corpo.put("categoria", categoria);
+        if (origemRecurso != null) {
+            corpo.put("origemRecurso", origemRecurso);
+        }
+        return restTemplate.postForEntity(url("/api/v1/dias/" + diaId + "/lancamentos"), corpo, Map.class);
     }
 
     private HttpEntity<Map<String, String>> corpoComDiaId(String diaId) {

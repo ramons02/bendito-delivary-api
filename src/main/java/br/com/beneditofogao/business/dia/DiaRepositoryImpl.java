@@ -95,14 +95,13 @@ public class DiaRepositoryImpl extends AbstractRepository<DiaModel> implements I
     public DiaResumo resumo(Long diaId) {
         return jdbc.queryForObject("""
                         SELECT COUNT(*) AS total_lancamentos,
-                               COALESCE(SUM(valor) FILTER (WHERE tipo = 'VENDA'), 0) AS total_entradas,
-                               COALESCE(SUM(valor) FILTER (
-                                   WHERE tipo = 'SAIDA' AND categoria <> 'SANGRIA'), 0) AS total_despesas,
-                               COALESCE(SUM(valor) FILTER (
-                                   WHERE tipo = 'SAIDA' AND categoria = 'SANGRIA'), 0) AS total_sangrias
+                               COALESCE(SUM(valor) FILTER (WHERE %s), 0) AS total_entradas,
+                               COALESCE(SUM(valor) FILTER (WHERE %s), 0) AS total_despesas,
+                               COALESCE(SUM(valor) FILTER (WHERE %s), 0) AS total_sangrias
                         FROM lancamento
                         WHERE dia_id = ? AND ativo = true
-                        """,
+                        """.formatted(FiltrosLancamento.VENDA, FiltrosLancamento.DESPESA,
+                        FiltrosLancamento.SANGRIA),
                 (rs, rowNum) -> {
                     BigDecimal entradas = rs.getBigDecimal("total_entradas");
                     BigDecimal despesas = rs.getBigDecimal("total_despesas");
@@ -121,17 +120,16 @@ public class DiaRepositoryImpl extends AbstractRepository<DiaModel> implements I
                        (SELECT COUNT(*) FROM lancamento l
                          WHERE l.dia_id = d.id AND l.ativo = true) AS total_lancamentos,
                        COALESCE((SELECT SUM(l.valor) FROM lancamento l
-                         WHERE l.dia_id = d.id AND l.ativo = true AND l.tipo = 'VENDA'), 0) AS total_entradas,
+                         WHERE l.dia_id = d.id AND l.ativo = true AND %s), 0) AS total_entradas,
                        COALESCE((SELECT SUM(l.valor) FROM lancamento l
-                         WHERE l.dia_id = d.id AND l.ativo = true AND l.tipo = 'SAIDA'
-                           AND l.categoria <> 'SANGRIA'), 0) AS total_despesas,
+                         WHERE l.dia_id = d.id AND l.ativo = true AND %s), 0) AS total_despesas,
                        COALESCE((SELECT SUM(l.valor) FROM lancamento l
-                         WHERE l.dia_id = d.id AND l.ativo = true AND l.tipo = 'SAIDA'
-                           AND l.categoria = 'SANGRIA'), 0) AS total_sangrias
+                         WHERE l.dia_id = d.id AND l.ativo = true AND %s), 0) AS total_sangrias
                 FROM dia d
                 WHERE d.estado = 'ENCERRADO' AND d.ativo = true
                 ORDER BY d.encerrado_em DESC, d.id DESC
-                """;
+                """.formatted(FiltrosLancamento.VENDA, FiltrosLancamento.DESPESA,
+                FiltrosLancamento.SANGRIA);
         return jdbc.query(sql, (rs, rowNum) -> {
             DiaModel dia = getRowMapper().mapRow(rs, rowNum);
             BigDecimal entradas = rs.getBigDecimal("total_entradas");
