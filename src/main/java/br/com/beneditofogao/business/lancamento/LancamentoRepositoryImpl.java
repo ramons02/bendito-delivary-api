@@ -45,6 +45,8 @@ public class LancamentoRepositoryImpl extends AbstractRepository<LancamentoModel
             String formaPagamento = rs.getString("forma_pagamento");
             m.setFormaPagamento(formaPagamento == null ? null : FormaPagamento.valueOf(formaPagamento));
 
+            m.setValorRecebido(rs.getBigDecimal("valor_recebido"));
+            m.setTroco(rs.getBigDecimal("troco"));
             m.setDescricao(rs.getString("descricao"));
             m.setOrigem(OrigemLancamento.valueOf(rs.getString("origem")));
 
@@ -67,8 +69,8 @@ public class LancamentoRepositoryImpl extends AbstractRepository<LancamentoModel
         String sql = """
                 INSERT INTO lancamento
                     (dia_id, tipo, valor, canal, forma_pagamento, descricao, origem,
-                     registrado_em, data_hora_criacao, ativo)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, true)
+                     registrado_em, data_hora_criacao, valor_recebido, troco, ativo)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true)
                 """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(connection -> {
@@ -94,6 +96,8 @@ public class LancamentoRepositoryImpl extends AbstractRepository<LancamentoModel
             ps.setString(7, lancamento.getOrigem().name());
             ps.setObject(8, lancamento.getRegistradoEm());
             ps.setTimestamp(9, Timestamp.valueOf(LocalDateTime.now()));
+            ps.setBigDecimal(10, lancamento.getValorRecebido());
+            ps.setBigDecimal(11, lancamento.getTroco());
             return ps;
         }, keyHolder);
         lancamento.setId(keyHolder.getKey().longValue());

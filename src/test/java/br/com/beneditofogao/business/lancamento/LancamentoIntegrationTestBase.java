@@ -84,6 +84,10 @@ abstract class LancamentoIntegrationTestBase extends AbstractIntegrationTest {
         if (formaPagamento != null) {
             corpo.put("formaPagamento", formaPagamento);
         }
+        if ("DINHEIRO".equals(formaPagamento) && valor != null) {
+            // Desde a calculadora de troco, a venda em dinheiro exige o valor recebido.
+            corpo.put("valorRecebido", valor);
+        }
         if (descricao != null) {
             corpo.put("descricao", descricao);
         }

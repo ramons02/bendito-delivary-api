@@ -203,6 +203,9 @@ class LancamentoValidationTest {
 
         venda.setFormaPagamento("DINHEIRO");
         venda.setDescricao("a".repeat(81));
+        assertEquals("valorRecebido", recusa(venda).getField());
+
+        venda.setValorRecebido("50.00");
         assertEquals("descricao", recusa(venda).getField());
     }
 
@@ -216,6 +219,8 @@ class LancamentoValidationTest {
         venda.setValor("32.50");
         venda.setCanal("WHATSAPP_BALCAO");
         venda.setFormaPagamento("DINHEIRO");
+        // Recebido no teto, para valer com qualquer valor de venda aceito.
+        venda.setValorRecebido("99999.99");
         return venda;
     }
 }

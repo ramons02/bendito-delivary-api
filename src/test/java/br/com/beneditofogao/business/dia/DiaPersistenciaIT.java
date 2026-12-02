@@ -30,9 +30,9 @@ class DiaPersistenciaIT extends AbstractIntegrationTest {
         jdbc.update("""
                 INSERT INTO lancamento
                     (dia_id, tipo, valor, canal, forma_pagamento, origem,
-                     registrado_em, data_hora_criacao, ativo)
+                     registrado_em, data_hora_criacao, valor_recebido, troco, ativo)
                 VALUES (?, 'VENDA', 12.50, 'WHATSAPP_BALCAO', 'DINHEIRO', 'MANUAL',
-                        now(), now(), true)
+                        now(), now(), 12.50, 0, true)
                 """, dia.getId());
 
         DiaDTO depois = restTemplate.getForEntity(url(BASE), DiaDTO.class).getBody();

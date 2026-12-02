@@ -77,8 +77,8 @@ class LancamentoRestricoesBancoIT extends LancamentoIntegrationTestBase {
             PreparedStatement ps = connection.prepareStatement("""
                     INSERT INTO lancamento
                         (dia_id, tipo, valor, canal, forma_pagamento, descricao, origem,
-                         registrado_em, data_hora_criacao, ativo)
-                    VALUES (?, 'VENDA', ?, ?, ?, ?, ?, now(), now(), true)
+                         registrado_em, data_hora_criacao, valor_recebido, troco, ativo)
+                    VALUES (?, 'VENDA', ?, ?, ?, ?, ?, now(), now(), ?, ?, true)
                     """);
             ps.setLong(1, diaId);
             ps.setBigDecimal(2, new BigDecimal(valor));
@@ -86,6 +86,11 @@ class LancamentoRestricoesBancoIT extends LancamentoIntegrationTestBase {
             texto(ps, 4, formaPagamento);
             texto(ps, 5, descricao);
             texto(ps, 6, origem);
+            // Em dinheiro, recebido igual ao valor e troco zero, para que cada caso
+            // esbarre só na restrição que ele confere.
+            boolean dinheiro = "DINHEIRO".equals(formaPagamento);
+            ps.setBigDecimal(7, dinheiro ? new BigDecimal(valor) : null);
+            ps.setBigDecimal(8, dinheiro ? BigDecimal.ZERO : null);
             return ps;
         });
     }

@@ -19,6 +19,8 @@ public class LancamentoMapper implements IGenericMapper<LancamentoModel, Lancame
         dto.setValor(valor(entity.getValor()));
         dto.setCanal(entity.getCanal() == null ? null : entity.getCanal().name());
         dto.setFormaPagamento(entity.getFormaPagamento() == null ? null : entity.getFormaPagamento().name());
+        dto.setValorRecebido(valor(entity.getValorRecebido()));
+        dto.setTroco(valor(entity.getTroco()));
         dto.setDescricao(entity.getDescricao());
         dto.setOrigem(entity.getOrigem() == null ? null : entity.getOrigem().name());
         dto.setRegistradoEm(entity.getRegistradoEm() == null

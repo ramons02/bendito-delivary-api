@@ -14,4 +14,6 @@ public interface ILancamentoValidation extends Validator<LancamentoDTO> {
     FormaPagamento interpretarFormaPagamento(String formaPagamento);
 
     String normalizarDescricao(String descricao);
+
+    BigDecimal interpretarValorRecebido(String valorRecebido);
 }

@@ -16,6 +16,9 @@ class LancamentoClassificacaoIT extends LancamentoIntegrationTestBase {
         for (FormaPagamento forma : FormaPagamento.values()) {
             var corpo = vendaValida();
             corpo.put("formaPagamento", forma.name());
+            if (forma != FormaPagamento.DINHEIRO) {
+                corpo.remove("valorRecebido");
+            }
 
             var resposta = registrar(dia.getId(), corpo);
 
