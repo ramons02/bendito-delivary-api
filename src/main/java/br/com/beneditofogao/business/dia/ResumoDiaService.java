@@ -1,7 +1,6 @@
 package br.com.beneditofogao.business.dia;
 
 import java.math.BigDecimal;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,9 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class ResumoDiaService implements IResumoDiaService {
-
-    /** Só dígitos ASCII: sem sinal, sem espaço e sem dígitos de outros alfabetos. */
-    private static final Pattern SOMENTE_DIGITOS = Pattern.compile("[0-9]+");
 
     private final IDiaRepository diaRepository;
     private final IResumoDiaRepository repository;
@@ -33,7 +29,7 @@ public class ResumoDiaService implements IResumoDiaService {
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ResumoDiaDTO obterResumo(String diaId) {
-        if (diaId == null || !SOMENTE_DIGITOS.matcher(diaId).matches()) {
+        if (IdRotaFormato.interpretar(diaId).isEmpty()) {
             throw new DiaNaoEncontradoException();
         }
         Long id = validation.interpretarDiaId(diaId);
