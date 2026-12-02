@@ -16,3 +16,7 @@ server:
 # Origens do front-end autorizadas a chamar a API, separadas por vírgula.
 cors:
   origens: ${CORS_ORIGENS}
+
+# Fuso do restaurante, usado para decidir a data de início e o aviso de dia anterior.
+app:
+  fuso: ${APP_FUSO:America/Sao_Paulo}
