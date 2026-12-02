@@ -94,6 +94,37 @@ abstract class LancamentoIntegrationTestBase extends AbstractIntegrationTest {
         return corpo;
     }
 
+    protected Map<String, Object> saidaValida() {
+        return saida("60.00", "PAGAMENTO_MOTOBOY", "CONTA_PIX", "Diária");
+    }
+
+    protected Map<String, Object> saida(String valor, String categoria, String origemRecurso,
+                                        String descricao) {
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("tipo", "SAIDA");
+        if (valor != null) {
+            corpo.put("valor", valor);
+        }
+        if (categoria != null) {
+            corpo.put("categoria", categoria);
+        }
+        if (origemRecurso != null) {
+            corpo.put("origemRecurso", origemRecurso);
+        }
+        if (descricao != null) {
+            corpo.put("descricao", descricao);
+        }
+        return corpo;
+    }
+
+    protected Map<String, Object> ultimoLancamento(Long diaId) {
+        return jdbc.queryForMap("""
+                SELECT tipo, valor::text AS valor, categoria, origem_recurso, descricao, origem,
+                       canal, forma_pagamento, valor_recebido, troco
+                  FROM lancamento WHERE dia_id = ? ORDER BY id DESC LIMIT 1
+                """, diaId);
+    }
+
     protected long contarLancamentos(Long diaId) {
         return jdbc.queryForObject(
                 "SELECT COUNT(*) FROM lancamento WHERE dia_id = ?", Long.class, diaId);

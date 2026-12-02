@@ -28,6 +28,6 @@ public class LancamentoController {
             @PathVariable String diaId,
             @RequestBody(required = false) LancamentoDTO entrada) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(service.registrarVenda(diaId, entrada));
+                .body(service.registrar(diaId, entrada));
     }
 }

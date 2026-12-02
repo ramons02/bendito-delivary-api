@@ -30,6 +30,8 @@ class LancamentoControllerIT extends LancamentoIntegrationTestBase {
         assertEquals("WHATSAPP_BALCAO", venda.getCanal());
         assertEquals("DINHEIRO", venda.getFormaPagamento());
         assertEquals("Marmita grande", venda.getDescricao());
+        assertNull(venda.getCategoria());
+        assertNull(venda.getOrigemRecurso());
         assertEquals("MANUAL", venda.getOrigem());
         assertTrue(venda.isAtivo());
         assertNotNull(venda.getRegistradoEm());

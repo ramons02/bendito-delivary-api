@@ -53,10 +53,20 @@ abstract class DiaIntegrationTestBase extends AbstractIntegrationTest {
         }
         return jdbc.queryForObject("""
                 INSERT INTO lancamento (dia_id, tipo, valor, origem, registrado_em,
-                                        data_hora_criacao, ativo)
-                VALUES (?, ?, ?::numeric, 'MANUAL', now(), now(), true)
+                                        data_hora_criacao, categoria, origem_recurso, ativo)
+                VALUES (?, ?, ?::numeric, 'MANUAL', now(), now(), 'OUTRAS_DESPESAS', 'GAVETA', true)
                 RETURNING id
                 """, Long.class, diaId, tipo, valor);
+    }
+
+    /** Saída com categoria e origem do recurso, inserida direto no banco. */
+    protected Long lancarSaida(Long diaId, String valor, String categoria, String origemRecurso) {
+        return jdbc.queryForObject("""
+                INSERT INTO lancamento (dia_id, tipo, valor, origem, registrado_em,
+                                        data_hora_criacao, categoria, origem_recurso, ativo)
+                VALUES (?, 'SAIDA', ?::numeric, 'MANUAL', now(), now(), ?, ?, true)
+                RETURNING id
+                """, Long.class, diaId, valor, categoria, origemRecurso);
     }
 
     protected ResponseEntity<EncerramentoDiaDTO> encerrar(String diaId) {

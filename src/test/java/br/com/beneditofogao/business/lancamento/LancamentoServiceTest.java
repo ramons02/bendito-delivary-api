@@ -90,7 +90,7 @@ class LancamentoServiceTest {
         service.registrarVenda("17", venda("32.50", "Marmita grande"));
 
         InOrder ordem = inOrder(validation, guard, repository);
-        ordem.verify(validation).validar(any(LancamentoDTO.class));
+        ordem.verify(validation).validarVenda(any(LancamentoDTO.class));
         ordem.verify(guard).validar("17");
         ordem.verify(repository).inserir(any(LancamentoModel.class));
     }

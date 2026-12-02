@@ -34,6 +34,19 @@ public final class MensagensLancamento {
     public static final String VALOR_RECEBIDO_MENOR_QUE_VENDA =
             "O valor recebido é menor que o valor da venda.";
 
+    public static final String VALOR_SAIDA_ACIMA_DO_LIMITE =
+            "O valor da saída deve ser de no máximo R$ 99.999,99.";
+    public static final String CANAL_SO_VENDA = "O canal de venda só vale para venda.";
+    public static final String FORMA_PAGAMENTO_SO_VENDA = "A forma de pagamento só vale para venda.";
+    public static final String VALOR_RECEBIDO_SO_VENDA = "O valor recebido só vale para venda.";
+    public static final String CATEGORIA_OBRIGATORIA = "Escolha a categoria da saída.";
+    public static final String CATEGORIA_INVALIDA = "Categoria da saída inválida.";
+    public static final String CATEGORIA_SO_SAIDA = "A categoria só vale para saída.";
+    public static final String ORIGEM_RECURSO_OBRIGATORIA = "Escolha de onde saiu o dinheiro.";
+    public static final String ORIGEM_RECURSO_INVALIDA = "Origem do recurso inválida.";
+    public static final String SANGRIA_SO_GAVETA = "A sangria sempre sai do dinheiro da gaveta.";
+    public static final String ORIGEM_RECURSO_SO_SAIDA = "A origem do recurso só vale para saída.";
+
     public static final String DIA_NAO_ENCONTRADO = DiaMensagens.DIA_NAO_ENCONTRADO;
     public static final String DIA_ENCERRADO = DiaMensagens.DIA_ENCERRADO;
 
