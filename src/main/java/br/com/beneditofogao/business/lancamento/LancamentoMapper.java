@@ -3,6 +3,7 @@ package br.com.beneditofogao.business.lancamento;
 import br.com.beneditofogao.core.helpers.IGenericMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import org.springframework.stereotype.Component;
 
@@ -25,10 +26,16 @@ public class LancamentoMapper implements IGenericMapper<LancamentoModel, Lancame
         dto.setOrigemRecurso(entity.getOrigemRecurso() == null ? null : entity.getOrigemRecurso().name());
         dto.setDescricao(entity.getDescricao());
         dto.setOrigem(entity.getOrigem() == null ? null : entity.getOrigem().name());
-        dto.setRegistradoEm(entity.getRegistradoEm() == null
-                ? null
-                : entity.getRegistradoEm().withNano(0).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+        dto.setRegistradoEm(dataHora(entity.getRegistradoEm()));
+        dto.setEstornado(entity.getEstornadoEm() != null);
+        dto.setEstornadoEm(dataHora(entity.getEstornadoEm()));
         return dto;
+    }
+
+    private String dataHora(OffsetDateTime momento) {
+        return momento == null
+                ? null
+                : momento.withNano(0).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
     }
 
     private String valor(BigDecimal valor) {

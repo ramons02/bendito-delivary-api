@@ -29,16 +29,21 @@ class LancamentoSemEscritaIT extends LancamentoIntegrationTestBase {
     RequestMappingHandlerMapping mapeamentos;
 
     @Test
-    void oRecursoDeLancamentosSoExpoeOPost() {
+    void oRecursoDeLancamentosSoExpoeORegistroEALeitura() {
         Map<RequestMappingInfo, ?> rotas = mapeamentos.getHandlerMethods().entrySet().stream()
                 .filter(entrada -> entrada.getKey().getPatternValues().stream()
                         .anyMatch(padrao -> padrao.endsWith("/lancamentos")))
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 
         assertFalse(rotas.isEmpty());
+        // O registro (POST) e a listagem do dia (GET). Nenhuma rota altera ou exclui.
+        Set<RequestMethod> todos = rotas.keySet().stream()
+                .flatMap(rota -> rota.getMethodsCondition().getMethods().stream())
+                .collect(Collectors.toSet());
+        assertEquals(Set.of(RequestMethod.POST, RequestMethod.GET), todos);
         for (Map.Entry<RequestMappingInfo, ?> rota : rotas.entrySet()) {
             Set<RequestMethod> metodos = rota.getKey().getMethodsCondition().getMethods();
-            assertEquals(Set.of(RequestMethod.POST), metodos, "rota inesperada: " + rota.getKey());
+            assertEquals(1, metodos.size(), "rota inesperada: " + rota.getKey());
         }
     }
 

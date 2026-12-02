@@ -14,4 +14,7 @@ public interface ILancamentoService extends IGenericService<LancamentoDTO> {
 
     /** Grava uma saída já validada. Só é chamado por {@link #registrar}. */
     LancamentoDTO registrarSaida(String diaId, LancamentoDTO entrada);
+
+    /** Todas as movimentações do dia, inclusive as estornadas, com o estado do dia. */
+    MovimentacoesDiaDTO listar(String diaId);
 }

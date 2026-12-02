@@ -28,6 +28,10 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * Resumo do dia em `GET /api/v1/dias/{diaId}/resumo`, somente leitura, para o dia em andamento e para um dia encerrado: vendas em dinheiro, saídas da gaveta com as sangrias, dinheiro em gaveta, recebimentos digitais com o total de cada uma das cinco formas na ordem fixa, entradas, despesas, sangrias, resultado e os indicadores de dinheiro em gaveta negativo e de resultado negativo, todos como texto decimal com duas casas.
 * As somas do resumo vêm de uma única consulta agregada, lida junto com o dia em transação somente de leitura com isolamento `REPEATABLE_READ`, para que todos os valores sejam do mesmo instante. O valor recebido e o troco não entram em nenhum total.
 * O `diaId` do resumo só aceita dígitos ASCII: sinal, espaço, dígitos de outros alfabetos, `atual` e números fora do alcance de `Long` respondem `404` com `Dia não encontrado.`.
+* Listagem das movimentações de um dia em `GET /api/v1/dias/{diaId}/lancamentos`, somente leitura, para o dia em andamento e para um dia encerrado: o estado do dia e todos os lançamentos, inclusive os estornados, do mais recente para o mais antigo, com o `id` decrescente desempatando o mesmo instante. O dia e os lançamentos são lidos na mesma transação com isolamento `REPEATABLE_READ`.
+* Migration V8 com a coluna `estornado_em` no lançamento, nula em todos os lançamentos existentes.
+* O lançamento passa a trazer `estornado` e `estornadoEm` na resposta, inclusive no registro de venda e de saída, como `false` e `null`.
+* A regra de formato do `diaId` do caminho foi extraída para `IdRotaFormato` e é usada pelo resumo e pela listagem.
 * Migration V7 com o índice de `lancamento` por `dia_id`, criado só se ainda não existir.
 
 ### Mudou

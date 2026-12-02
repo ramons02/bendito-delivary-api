@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import br.com.beneditofogao.business.dia.DiaLancamentoGuard;
 import br.com.beneditofogao.business.dia.DiaMensagens;
 import br.com.beneditofogao.business.dia.DiaModel;
+import br.com.beneditofogao.business.dia.IDiaRepository;
 import br.com.beneditofogao.core.exceptions.BusinessException;
 import br.com.beneditofogao.core.exceptions.FieldValidationException;
 import java.math.BigDecimal;
@@ -42,7 +43,8 @@ class LancamentoServiceTest {
         repository = mock(ILancamentoRepository.class);
         guard = mock(DiaLancamentoGuard.class);
         validation = spy(new LancamentoValidation());
-        service = new LancamentoService(repository, new LancamentoMapper(), validation, guard, RELOGIO);
+        service = new LancamentoService(repository, new LancamentoMapper(), validation, guard, RELOGIO,
+                mock(IDiaRepository.class));
     }
 
     @Test

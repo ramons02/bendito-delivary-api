@@ -5,7 +5,8 @@ import br.com.beneditofogao.core.dtos.BaseDTO;
 /**
  * Corpo do registro e resposta da venda. O valor viaja como texto decimal para
  * que um formato inválido seja recusado com o campo indicado, e não com a
- * resposta genérica de erro interno.
+ * resposta genérica de erro interno. {@code estornado} e {@code estornadoEm} só
+ * existem na resposta: o registro ignora o que vier neles.
  */
 public class LancamentoDTO extends BaseDTO {
 
@@ -21,6 +22,8 @@ public class LancamentoDTO extends BaseDTO {
     private String descricao;
     private String origem;
     private String registradoEm;
+    private boolean estornado;
+    private String estornadoEm;
 
     public Long getDiaId() { return diaId; }
     public void setDiaId(Long diaId) { this.diaId = diaId; }
@@ -46,4 +49,8 @@ public class LancamentoDTO extends BaseDTO {
     public void setOrigem(String origem) { this.origem = origem; }
     public String getRegistradoEm() { return registradoEm; }
     public void setRegistradoEm(String registradoEm) { this.registradoEm = registradoEm; }
+    public boolean isEstornado() { return estornado; }
+    public void setEstornado(boolean estornado) { this.estornado = estornado; }
+    public String getEstornadoEm() { return estornadoEm; }
+    public void setEstornadoEm(String estornadoEm) { this.estornadoEm = estornadoEm; }
 }

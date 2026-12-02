@@ -1,6 +1,7 @@
 package br.com.beneditofogao.business.lancamento;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -41,6 +42,8 @@ class LancamentoTrocoControllerIT extends LancamentoIntegrationTestBase {
         assertEquals(HttpStatus.CREATED, resposta.getStatusCode());
         assertNotNull(resposta.getBody());
         assertEquals("17.50", resposta.getBody().getTroco());
+        assertFalse(resposta.getBody().isEstornado());
+        assertNull(resposta.getBody().getEstornadoEm());
         assertEquals("17.50", jdbc.queryForObject(
                 "SELECT troco::text FROM lancamento WHERE dia_id = ?", String.class, dia.getId()));
     }
