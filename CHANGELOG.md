@@ -25,8 +25,13 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * Onze mensagens fixas novas para a saída e para os campos cruzados: os campos da venda são recusados na saída, e a categoria e a origem do recurso são recusadas na venda.
 * Migration V6 com `categoria` e `origem_recurso` no lançamento e restrições de coerência entre venda e saída no banco.
 * Totais do dia e do histórico com a sangria separada: despesas são as saídas que não são sangria, a sangria tem total próprio e não entra no resultado.
+* Resumo do dia em `GET /api/v1/dias/{diaId}/resumo`, somente leitura, para o dia em andamento e para um dia encerrado: vendas em dinheiro, saídas da gaveta com as sangrias, dinheiro em gaveta, recebimentos digitais com o total de cada uma das cinco formas na ordem fixa, entradas, despesas, sangrias, resultado e os indicadores de dinheiro em gaveta negativo e de resultado negativo, todos como texto decimal com duas casas.
+* As somas do resumo vêm de uma única consulta agregada, lida junto com o dia em transação somente de leitura com isolamento `REPEATABLE_READ`, para que todos os valores sejam do mesmo instante. O valor recebido e o troco não entram em nenhum total.
+* O `diaId` do resumo só aceita dígitos ASCII: sinal, espaço, dígitos de outros alfabetos, `atual` e números fora do alcance de `Long` respondem `404` com `Dia não encontrado.`.
+* Migration V7 com o índice de `lancamento` por `dia_id`, criado só se ainda não existir.
 
 ### Mudou
+* As condições de soma de entradas, despesas e sangrias ficam em um único lugar, usado pela leitura do dia atual, pelo histórico e pelo resumo do dia.
 * A rota de lançamentos passa a aceitar o tipo `SAIDA`, e a venda que traga `categoria` ou `origemRecurso` passa a ser recusada.
 * A venda em dinheiro sem `valorRecebido` deixa de ser aceita, e o `valorRecebido` informado em outra forma de pagamento passa a ser recusado.
 

@@ -34,8 +34,9 @@ class DiaImutabilidadeIT extends DiaIntegrationTestBase {
         Set<String> padroes = rotasDoDia.keySet().stream()
                 .flatMap(info -> info.getPatternValues().stream())
                 .collect(Collectors.toSet());
+        // O resumo da HU-006 é só leitura e entra na lista como GET.
         assertEquals(Set.of("/api/v1/dias/atual", "/api/v1/dias/atual/encerrar",
-                "/api/v1/dias/encerrados"), padroes);
+                "/api/v1/dias/encerrados", "/api/v1/dias/{diaId}/resumo"), padroes);
 
         for (Map.Entry<RequestMappingInfo, ?> rota : rotasDoDia.entrySet()) {
             Set<RequestMethod> metodos = rota.getKey().getMethodsCondition().getMethods();
