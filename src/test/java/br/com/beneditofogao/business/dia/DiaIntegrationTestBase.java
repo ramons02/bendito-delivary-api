@@ -147,6 +147,16 @@ abstract class DiaIntegrationTestBase extends AbstractIntegrationTest {
         return restTemplate.postForEntity(url("/api/v1/dias/" + diaId + "/lancamentos"), corpo, Map.class);
     }
 
+    /** Estorna uma movimentação pela rota da HU-007, sem corpo. */
+    protected ResponseEntity<Map> estornar(Object diaId, Object lancamentoId) {
+        return restTemplate.postForEntity(
+                url("/api/v1/dias/" + diaId + "/lancamentos/" + lancamentoId + "/estorno"), null, Map.class);
+    }
+
+    protected static Long idDe(ResponseEntity<Map> resposta) {
+        return ((Number) resposta.getBody().get("id")).longValue();
+    }
+
     private HttpEntity<Map<String, String>> corpoComDiaId(String diaId) {
         HttpHeaders cabecalhos = new HttpHeaders();
         cabecalhos.setContentType(MediaType.APPLICATION_JSON);

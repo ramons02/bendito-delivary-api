@@ -32,6 +32,9 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * Migration V8 com a coluna `estornado_em` no lançamento, nula em todos os lançamentos existentes.
 * O lançamento passa a trazer `estornado` e `estornadoEm` na resposta, inclusive no registro de venda e de saída, como `false` e `null`.
 * A regra de formato do `diaId` do caminho foi extraída para `IdRotaFormato` e é usada pelo resumo e pela listagem.
+* Estorno de uma movimentação em `POST /api/v1/dias/{diaId}/lancamentos/{lancamentoId}/estorno`, sem corpo: grava só `estornado_em`, com o relógio do restaurante, uma única vez e só no dia em andamento, conferido pela guarda que trava o dia. Nenhum lançamento é excluído e o estorno não pode ser desfeito.
+* Recusas do estorno na ordem do contrato: dia não encontrado (`404`), dia encerrado (`422`), `Movimentação não encontrada.` (`404`) para identificador inválido, inexistente ou de outro dia, e `Esta movimentação já foi estornada.` (`422`).
+* O resumo do dia, a leitura do dia atual e o histórico deixam de somar as movimentações estornadas. A quantidade de lançamentos continua contando todas, e o dia só com movimentações estornadas pode ser encerrado.
 * Migration V7 com o índice de `lancamento` por `dia_id`, criado só se ainda não existir.
 
 ### Mudou

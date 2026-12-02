@@ -106,7 +106,7 @@ public class DiaRepositoryImpl extends AbstractRepository<DiaModel> implements I
                     BigDecimal entradas = rs.getBigDecimal("total_entradas");
                     BigDecimal despesas = rs.getBigDecimal("total_despesas");
                     // A sangria não é despesa e não entra no resultado (Art. VIII).
-                    // O estorno é acrescentado pela HU-007.
+                    // O estornado não entra em nenhuma soma, só na contagem.
                     BigDecimal sangrias = rs.getBigDecimal("total_sangrias");
                     return new DiaResumo(rs.getLong("total_lancamentos"), entradas, despesas,
                             sangrias, entradas.subtract(despesas));

@@ -53,7 +53,7 @@ class DiaImutabilidadeIT extends DiaIntegrationTestBase {
     @Test
     void osValoresDoDiaEncerradoNaoMudamDepoisDasTentativasDeEscrita() {
         DiaDTO dia = criarDiaAtual();
-        lancar(dia.getId(), "VENDA", "100.00");
+        Long venda = lancar(dia.getId(), "VENDA", "100.00");
         lancar(dia.getId(), "SAIDA", "25.00");
         encerrar(dia.getId().toString());
 
@@ -63,6 +63,9 @@ class DiaImutabilidadeIT extends DiaIntegrationTestBase {
         assertThrows(BusinessException.class, () -> guardarTentativaDeEscrita(dia.getId()));
         var segundaTentativa = encerrarComErro(dia.getId().toString());
         assertEquals(422, segundaTentativa.getStatusCode().value());
+        var tentativaDeEstorno = estornar(dia.getId(), venda);
+        assertEquals(422, tentativaDeEstorno.getStatusCode().value());
+        assertEquals(DiaMensagens.DIA_ENCERRADO, tentativaDeEstorno.getBody().get("mensagem"));
 
         DiaDTO depois = historico().getBody().itens().get(0);
         assertEquals(antes.getId(), depois.getId());
@@ -79,6 +82,9 @@ class DiaImutabilidadeIT extends DiaIntegrationTestBase {
         assertEquals("75.00", depois.getResultado());
         assertEquals(2L, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM lancamento WHERE dia_id = ?", Long.class, dia.getId()));
+        assertEquals(0L, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM lancamento WHERE dia_id = ? AND estornado_em IS NOT NULL",
+                Long.class, dia.getId()));
     }
 
     private void guardarTentativaDeEscrita(Long diaId) {

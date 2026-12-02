@@ -22,10 +22,6 @@ import org.springframework.http.ResponseEntity;
  */
 class LancamentoListagemIT extends LancamentoIntegrationTestBase {
 
-    private ResponseEntity<Map> listar(String diaId) {
-        return restTemplate.getForEntity(url("/api/v1/dias/" + diaId + "/lancamentos"), Map.class);
-    }
-
     private Long registrarEm(Long diaId, Map<String, Object> corpo, String registradoEm) {
         Long id = registrar(diaId, corpo).getBody().getId();
         jdbc.update("UPDATE lancamento SET registrado_em = ?::timestamptz WHERE id = ?", registradoEm, id);

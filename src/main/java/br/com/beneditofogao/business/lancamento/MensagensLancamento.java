@@ -3,7 +3,7 @@ package br.com.beneditofogao.business.lancamento;
 import br.com.beneditofogao.business.dia.DiaMensagens;
 
 /**
- * Mensagens fixas das recusas do registro de lançamento. A tela reconhece cada
+ * Mensagens fixas das recusas do registro e do estorno de lançamento. A tela reconhece cada
  * situação por estas mensagens, então elas ficam em um único lugar. O prefixo
  * entre colchetes é acrescentado pelo GlobalExceptionHandler.
  */
@@ -46,6 +46,9 @@ public final class MensagensLancamento {
     public static final String ORIGEM_RECURSO_INVALIDA = "Origem do recurso inválida.";
     public static final String SANGRIA_SO_GAVETA = "A sangria sempre sai do dinheiro da gaveta.";
     public static final String ORIGEM_RECURSO_SO_SAIDA = "A origem do recurso só vale para saída.";
+
+    public static final String MOVIMENTACAO_NAO_ENCONTRADA = "Movimentação não encontrada.";
+    public static final String MOVIMENTACAO_JA_ESTORNADA = "Esta movimentação já foi estornada.";
 
     public static final String DIA_NAO_ENCONTRADO = DiaMensagens.DIA_NAO_ENCONTRADO;
     public static final String DIA_ENCERRADO = DiaMensagens.DIA_ENCERRADO;
