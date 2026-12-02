@@ -1,6 +1,7 @@
 package br.com.beneditofogao.business.lancamento;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -35,6 +36,8 @@ class LancamentoControllerIT extends LancamentoIntegrationTestBase {
         assertEquals("MANUAL", venda.getOrigem());
         assertTrue(venda.isAtivo());
         assertNotNull(venda.getRegistradoEm());
+        assertFalse(venda.isEstornado());
+        assertNull(venda.getEstornadoEm());
 
         OffsetDateTime registrado = OffsetDateTime.parse(venda.getRegistradoEm());
         assertEquals(-3 * 3600, registrado.getOffset().getTotalSeconds());

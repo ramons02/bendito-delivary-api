@@ -1,6 +1,7 @@
 package br.com.beneditofogao.business.lancamento;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -25,6 +26,8 @@ class LancamentoTrocoGravacaoIT extends LancamentoIntegrationTestBase {
         assertEquals("32.50", resposta.getBody().getValor());
         assertEquals("50.00", resposta.getBody().getValorRecebido());
         assertEquals("17.50", resposta.getBody().getTroco());
+        assertFalse(resposta.getBody().isEstornado());
+        assertNull(resposta.getBody().getEstornadoEm());
 
         Map<String, Object> linha = jdbc.queryForMap(
                 "SELECT valor_recebido::text AS recebido, troco::text AS troco FROM lancamento WHERE dia_id = ?",

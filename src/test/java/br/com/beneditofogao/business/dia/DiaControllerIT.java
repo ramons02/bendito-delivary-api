@@ -64,6 +64,22 @@ class DiaControllerIT extends DiaIntegrationTestBase {
     }
 
     @Test
+    void encerraODiaSoComMovimentacoesEstornadas() {
+        DiaDTO dia = criarDiaAtual();
+        Long venda = idDe(registrarVenda(dia.getId(), "40.00", "PIX"));
+        assertEquals(200, estornar(dia.getId(), venda).getStatusCode().value());
+
+        var resposta = encerrar(dia.getId().toString());
+
+        assertEquals(200, resposta.getStatusCode().value());
+        assertEquals("ENCERRADO", estadoDoDia(dia.getId()));
+        DiaDTO encerrado = historico().getBody().itens().get(0);
+        assertEquals(1L, encerrado.getTotalLancamentos());
+        assertEquals("0.00", encerrado.getTotalEntradas());
+        assertEquals("0.00", encerrado.getResultado());
+    }
+
+    @Test
     void recusaEncerrarDiaSemMovimentacoes() {
         DiaDTO dia = criarDiaAtual();
 

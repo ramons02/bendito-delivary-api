@@ -120,6 +120,13 @@ class DiaValidationTest {
     }
 
     @Test
+    void aceitaEncerramentoDeDiaSoComMovimentacoesEstornadas() {
+        // A movimentação estornada continua no dia: a leitura de existência conta
+        // todas, e a validação recebe verdadeiro.
+        assertDoesNotThrow(() -> validation.validarTemMovimentacoes(true));
+    }
+
+    @Test
     void recusaEscritaEmDiaEncerrado() {
         DiaModel encerrado = diaValido();
         encerrado.setId(17L);

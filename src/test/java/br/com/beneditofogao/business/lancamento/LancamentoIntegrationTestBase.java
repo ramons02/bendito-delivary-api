@@ -144,6 +144,21 @@ abstract class LancamentoIntegrationTestBase extends AbstractIntegrationTest {
                 """, String.class, diaId);
     }
 
+    /** Estorna uma movimentação, sem corpo. Aceita os identificadores como texto. */
+    protected ResponseEntity<Map> estornar(Object diaId, Object lancamentoId) {
+        return restTemplate.postForEntity(
+                url("/api/v1/dias/" + diaId + "/lancamentos/" + lancamentoId + "/estorno"), null, Map.class);
+    }
+
+    protected ResponseEntity<Map> listar(Object diaId) {
+        return restTemplate.getForEntity(url("/api/v1/dias/" + diaId + "/lancamentos"), Map.class);
+    }
+
+    protected String estornadoEm(Long lancamentoId) {
+        return jdbc.queryForObject(
+                "SELECT estornado_em::text FROM lancamento WHERE id = ?", String.class, lancamentoId);
+    }
+
     private String lancamentos(Long diaId) {
         return "/api/v1/dias/" + diaId + "/lancamentos";
     }
