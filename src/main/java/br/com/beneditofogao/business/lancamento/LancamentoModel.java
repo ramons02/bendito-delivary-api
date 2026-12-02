@@ -3,7 +3,7 @@ package br.com.beneditofogao.business.lancamento;
 import br.com.beneditofogao.core.domains.BaseModel;
 import jakarta.persistence.Column;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 public class LancamentoModel extends BaseModel {
 
@@ -16,8 +16,26 @@ public class LancamentoModel extends BaseModel {
     @Column(name = "valor")
     private BigDecimal valor;
 
+    @Column(name = "canal")
+    private CanalVenda canal;
+
+    @Column(name = "forma_pagamento")
+    private FormaPagamento formaPagamento;
+
+    @Column(name = "valor_recebido")
+    private BigDecimal valorRecebido;
+
+    @Column(name = "troco")
+    private BigDecimal troco;
+
+    @Column(name = "descricao")
+    private String descricao;
+
+    @Column(name = "origem")
+    private OrigemLancamento origem;
+
     @Column(name = "registrado_em")
-    private LocalDateTime registradoEm;
+    private OffsetDateTime registradoEm;
 
     public Long getDiaId() { return diaId; }
     public void setDiaId(Long diaId) { this.diaId = diaId; }
@@ -25,6 +43,18 @@ public class LancamentoModel extends BaseModel {
     public void setTipo(LancamentoTipo tipo) { this.tipo = tipo; }
     public BigDecimal getValor() { return valor; }
     public void setValor(BigDecimal valor) { this.valor = valor; }
-    public LocalDateTime getRegistradoEm() { return registradoEm; }
-    public void setRegistradoEm(LocalDateTime registradoEm) { this.registradoEm = registradoEm; }
+    public CanalVenda getCanal() { return canal; }
+    public void setCanal(CanalVenda canal) { this.canal = canal; }
+    public FormaPagamento getFormaPagamento() { return formaPagamento; }
+    public void setFormaPagamento(FormaPagamento formaPagamento) { this.formaPagamento = formaPagamento; }
+    public BigDecimal getValorRecebido() { return valorRecebido; }
+    public void setValorRecebido(BigDecimal valorRecebido) { this.valorRecebido = valorRecebido; }
+    public BigDecimal getTroco() { return troco; }
+    public void setTroco(BigDecimal troco) { this.troco = troco; }
+    public String getDescricao() { return descricao; }
+    public void setDescricao(String descricao) { this.descricao = descricao; }
+    public OrigemLancamento getOrigem() { return origem; }
+    public void setOrigem(OrigemLancamento origem) { this.origem = origem; }
+    public OffsetDateTime getRegistradoEm() { return registradoEm; }
+    public void setRegistradoEm(OffsetDateTime registradoEm) { this.registradoEm = registradoEm; }
 }
