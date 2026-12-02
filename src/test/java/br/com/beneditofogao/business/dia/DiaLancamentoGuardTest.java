@@ -51,6 +51,19 @@ class DiaLancamentoGuardTest {
     }
 
     @Test
+    void recusaEstornoEmDiaEncerrado() {
+        // O estorno passa pela mesma guarda, com o identificador já conferido.
+        DiaModel encerrado = dia(17L, EstadoDia.ENCERRADO);
+        DiaModel atual = dia(18L, EstadoDia.EM_ANDAMENTO);
+        when(repository.buscarPorId(17L)).thenReturn(Optional.of(encerrado));
+        when(repository.buscarEmAndamentoParaAtualizacao()).thenReturn(Optional.of(atual));
+
+        var ex = assertThrows(BusinessException.class, () -> guard.validar(Long.valueOf(17L).toString()));
+
+        assertEquals(DiaMensagens.DIA_ENCERRADO, ex.getMessage());
+    }
+
+    @Test
     void recusaEscritaEmDiaQueNaoEOMaisEmAndamento() {
         DiaModel antigo = dia(17L, EstadoDia.EM_ANDAMENTO);
         DiaModel atual = dia(18L, EstadoDia.EM_ANDAMENTO);

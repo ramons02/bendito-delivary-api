@@ -80,6 +80,29 @@ class DiaHistoricoIT extends DiaIntegrationTestBase {
     }
 
     @Test
+    void osTotaisDoHistoricoNaoSomamOsEstornadosMasContamTodos() {
+        DiaDTO dia = criarDiaAtual();
+        registrarVenda(dia.getId(), "100.00", "DINHEIRO");
+        Long vendaEstornada = idDe(registrarVenda(dia.getId(), "30.00", "PIX"));
+        registrarSaida(dia.getId(), "20.00", "PAGAMENTO_MOTOBOY", "GAVETA");
+        Long saidaEstornada = idDe(registrarSaida(dia.getId(), "5.00", "COMPRA_INSUMOS", "CONTA_PIX"));
+        registrarSaida(dia.getId(), "10.00", "SANGRIA", null);
+        Long sangriaEstornada = idDe(registrarSaida(dia.getId(), "7.00", "SANGRIA", null));
+        assertEquals(200, estornar(dia.getId(), vendaEstornada).getStatusCode().value());
+        assertEquals(200, estornar(dia.getId(), saidaEstornada).getStatusCode().value());
+        assertEquals(200, estornar(dia.getId(), sangriaEstornada).getStatusCode().value());
+        encerrar(dia.getId().toString());
+
+        DiaDTO encerrado = historico().getBody().itens().get(0);
+
+        assertEquals(6L, encerrado.getTotalLancamentos());
+        assertEquals("100.00", encerrado.getTotalEntradas());
+        assertEquals("20.00", encerrado.getTotalDespesas());
+        assertEquals("10.00", encerrado.getTotalSangrias());
+        assertEquals("80.00", encerrado.getResultado());
+    }
+
+    @Test
     void osValoresDoHistoricoNaoMudamEmConsultasPosteriores() {
         DiaDTO dia = criarDiaAtual();
         lancar(dia.getId(), "VENDA", "200.00");

@@ -5,6 +5,7 @@ import br.com.beneditofogao.business.dia.DiaModel;
 import br.com.beneditofogao.business.dia.DiaNaoEncontradoException;
 import br.com.beneditofogao.business.dia.IDiaRepository;
 import br.com.beneditofogao.business.dia.IdRotaFormato;
+import br.com.beneditofogao.core.exceptions.BusinessException;
 import br.com.beneditofogao.core.services.GenericService;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -122,6 +123,34 @@ public class LancamentoService
         lancamento.setRegistradoEm(OffsetDateTime.now(relogio).withNano(0));
 
         return mapper.toDto(repository.inserir(lancamento));
+    }
+
+    /**
+     * As verificações seguem a ordem do contrato, todas na mesma transação: o dia
+     * existe, a guarda trava o dia e confere que ele está em andamento, a
+     * movimentação existe naquele dia e ainda não foi estornada. A trava do dia
+     * serializa o estorno com outro estorno e com o fechamento do dia.
+     */
+    @Override
+    @Transactional
+    public LancamentoDTO estornar(String diaId, String lancamentoId) {
+        Long idDia = IdRotaFormato.interpretar(diaId).orElseThrow(DiaNaoEncontradoException::new);
+        diaRepository.buscarPorId(idDia).orElseThrow(DiaNaoEncontradoException::new);
+        DiaModel dia = guard.validar(idDia.toString());
+
+        LancamentoModel lancamento = IdRotaFormato.interpretar(lancamentoId)
+                .flatMap(id -> repository.buscarPorIdNoDia(id, dia.getId()))
+                .orElseThrow(LancamentoNaoEncontradoException::new);
+        if (lancamento.getEstornadoEm() != null) {
+            throw new BusinessException(MensagensLancamento.MOVIMENTACAO_JA_ESTORNADA);
+        }
+
+        OffsetDateTime instante = OffsetDateTime.now(relogio).withNano(0);
+        if (repository.marcarEstornado(lancamento.getId(), dia.getId(), instante) == 0) {
+            throw new BusinessException(MensagensLancamento.MOVIMENTACAO_JA_ESTORNADA);
+        }
+        lancamento.setEstornadoEm(instante);
+        return mapper.toDto(lancamento);
     }
 
     @Override
