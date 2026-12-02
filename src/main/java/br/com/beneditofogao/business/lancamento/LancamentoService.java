@@ -2,11 +2,16 @@ package br.com.beneditofogao.business.lancamento;
 
 import br.com.beneditofogao.business.dia.DiaLancamentoGuard;
 import br.com.beneditofogao.business.dia.DiaModel;
+import br.com.beneditofogao.business.dia.DiaNaoEncontradoException;
+import br.com.beneditofogao.business.dia.IDiaRepository;
+import br.com.beneditofogao.business.dia.IdRotaFormato;
 import br.com.beneditofogao.core.services.GenericService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service("businessLancamentoService")
@@ -18,15 +23,33 @@ public class LancamentoService
     private final ILancamentoValidation validation;
     private final DiaLancamentoGuard guard;
     private final Clock relogio;
+    private final IDiaRepository diaRepository;
 
     public LancamentoService(ILancamentoRepository repository, LancamentoMapper mapper,
                              ILancamentoValidation validation, DiaLancamentoGuard guard,
-                             Clock relogio) {
+                             Clock relogio, IDiaRepository diaRepository) {
         super(repository, "Lançamento");
         this.mapper = mapper;
         this.validation = validation;
         this.guard = guard;
         this.relogio = relogio;
+        this.diaRepository = diaRepository;
+    }
+
+    /**
+     * Listagem das movimentações de um dia, em andamento ou encerrado. O dia é lido
+     * sem trava e na mesma transação somente de leitura das movimentações, com
+     * isolamento REPEATABLE_READ, para que o estado e os itens sejam do mesmo instante.
+     */
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public MovimentacoesDiaDTO listar(String diaId) {
+        Long id = IdRotaFormato.interpretar(diaId).orElseThrow(DiaNaoEncontradoException::new);
+        DiaModel dia = diaRepository.buscarPorId(id).orElseThrow(DiaNaoEncontradoException::new);
+        List<LancamentoDTO> itens = repository.listarPorDia(dia.getId()).stream()
+                .map(mapper::toDto)
+                .toList();
+        return new MovimentacoesDiaDTO(dia.getId(), dia.getEstado().name(), itens);
     }
 
     /**

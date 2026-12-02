@@ -43,6 +43,9 @@ public class LancamentoModel extends BaseModel {
     @Column(name = "registrado_em")
     private OffsetDateTime registradoEm;
 
+    @Column(name = "estornado_em")
+    private OffsetDateTime estornadoEm;
+
     public Long getDiaId() { return diaId; }
     public void setDiaId(Long diaId) { this.diaId = diaId; }
     public LancamentoTipo getTipo() { return tipo; }
@@ -67,4 +70,6 @@ public class LancamentoModel extends BaseModel {
     public void setOrigem(OrigemLancamento origem) { this.origem = origem; }
     public OffsetDateTime getRegistradoEm() { return registradoEm; }
     public void setRegistradoEm(OffsetDateTime registradoEm) { this.registradoEm = registradoEm; }
+    public OffsetDateTime getEstornadoEm() { return estornadoEm; }
+    public void setEstornadoEm(OffsetDateTime estornadoEm) { this.estornadoEm = estornadoEm; }
 }

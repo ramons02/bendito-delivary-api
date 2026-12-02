@@ -6,6 +6,7 @@ import java.sql.Types;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -60,6 +61,11 @@ public class LancamentoRepositoryImpl extends AbstractRepository<LancamentoModel
             m.setRegistradoEm(registradoEm == null
                     ? null
                     : registradoEm.atZoneSameInstant(fuso).toOffsetDateTime());
+
+            OffsetDateTime estornadoEm = rs.getObject("estornado_em", OffsetDateTime.class);
+            m.setEstornadoEm(estornadoEm == null
+                    ? null
+                    : estornadoEm.atZoneSameInstant(fuso).toOffsetDateTime());
 
             m.setAtivo(rs.getBoolean("ativo"));
             Timestamp criacao = rs.getTimestamp("data_hora_criacao");
@@ -120,6 +126,22 @@ public class LancamentoRepositoryImpl extends AbstractRepository<LancamentoModel
         lancamento.setId(keyHolder.getKey().longValue());
         lancamento.setAtivo(true);
         return lancamento;
+    }
+
+    /**
+     * Todas as movimentações do dia, inclusive as estornadas, da mais recente para
+     * a mais antiga, com o id decrescente desempatando o mesmo instante.
+     */
+    @Override
+    public List<LancamentoModel> listarPorDia(Long diaId) {
+        return jdbc.query("""
+                SELECT id, dia_id, tipo, valor, canal, forma_pagamento, valor_recebido, troco,
+                       categoria, origem_recurso, descricao, origem, registrado_em, estornado_em,
+                       ativo, data_hora_criacao
+                  FROM lancamento
+                 WHERE dia_id = ?
+                 ORDER BY registrado_em DESC, id DESC
+                """, getRowMapper(), diaId);
     }
 
     @Override

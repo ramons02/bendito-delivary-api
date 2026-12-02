@@ -16,6 +16,7 @@ import static org.mockito.Mockito.when;
 import br.com.beneditofogao.business.dia.DiaLancamentoGuard;
 import br.com.beneditofogao.business.dia.DiaMensagens;
 import br.com.beneditofogao.business.dia.DiaModel;
+import br.com.beneditofogao.business.dia.IDiaRepository;
 import br.com.beneditofogao.core.exceptions.BusinessException;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -43,7 +44,8 @@ class LancamentoSaidaServiceTest {
         repository = mock(ILancamentoRepository.class);
         guard = mock(DiaLancamentoGuard.class);
         validation = spy(new LancamentoValidation());
-        service = spy(new LancamentoService(repository, new LancamentoMapper(), validation, guard, RELOGIO));
+        service = spy(new LancamentoService(repository, new LancamentoMapper(), validation, guard, RELOGIO,
+                mock(IDiaRepository.class)));
         DiaModel dia = new DiaModel();
         dia.setId(17L);
         when(guard.validar("17")).thenReturn(dia);

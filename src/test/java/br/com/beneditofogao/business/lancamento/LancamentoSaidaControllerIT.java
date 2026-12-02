@@ -1,6 +1,7 @@
 package br.com.beneditofogao.business.lancamento;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,6 +37,8 @@ class LancamentoSaidaControllerIT extends LancamentoIntegrationTestBase {
         assertNull(saida.getFormaPagamento());
         assertNull(saida.getValorRecebido());
         assertNull(saida.getTroco());
+        assertFalse(saida.isEstornado());
+        assertNull(saida.getEstornadoEm());
 
         OffsetDateTime registrado = OffsetDateTime.parse(saida.getRegistradoEm());
         assertTrue(Duration.between(registrado, OffsetDateTime.now(ZoneId.of("America/Sao_Paulo")))

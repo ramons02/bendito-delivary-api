@@ -1,6 +1,8 @@
 package br.com.beneditofogao.business.lancamento;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import br.com.beneditofogao.business.dia.DiaDTO;
@@ -16,6 +18,8 @@ class LancamentoPersistenciaIT extends LancamentoIntegrationTestBase {
         var resposta = registrar(dia.getId(), vendaValida());
         assertEquals(HttpStatus.CREATED, resposta.getStatusCode());
         assertNotNull(resposta.getBody());
+        assertFalse(resposta.getBody().isEstornado());
+        assertNull(resposta.getBody().getEstornadoEm());
 
         // Um cliente novo, sem estado da requisição anterior, lê o mesmo banco.
         TestRestTemplate novoCliente = new TestRestTemplate();
