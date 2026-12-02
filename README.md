@@ -2,7 +2,7 @@
 
 Back-end do sistema de controle de caixa da marmitaria delivery Bendito Fogão. Expõe a API que o front-end consome e guarda os dados no PostgreSQL.
 
-O esqueleto da API está pronto, com o primeiro módulo, o cardápio de itens. Os demais módulos entram conforme as histórias de usuário forem liberadas.
+A API já tem o cardápio de itens e o dia de caixa em andamento. Os demais módulos entram conforme as histórias de usuário são implementadas.
 
 ## Tecnologia
 
@@ -19,12 +19,14 @@ Segue o Artigo XII da constituição: pacotes `core` com as abstrações genéri
 
 ## Módulos
 
-Os módulos saem das histórias de usuário do repositório de documentação. Já feito:
+Os módulos saem das histórias de usuário do repositório de documentação. Já feitos:
 
 * Cardápio de itens, em `/api/itens-cardapio`
+* Dia de caixa em andamento, sem abertura de caixa, em `/api/v1/dias`
 
 Previstos:
 
+* Encerramento do dia e início do novo dia
 * Pedidos e comanda da cozinha
 * Vendas e saídas do caixa
 * Painel do dia e fechamento com conferência cega
@@ -40,7 +42,7 @@ mvn verify      # testes unitários e de integração, com PostgreSQL em contain
 mvn spring-boot:run
 ```
 
-Para subir a API é preciso definir as variáveis `DB_URL`, `DB_USER`, `DB_PASSWORD` e `CORS_ORIGENS`. A lista completa, com `SERVER_PORT` e `TZ`, está em `variaveis.md` no repositório de infra. O banco precisa existir, e as tabelas são criadas pelas migrations ao subir.
+Para subir a API é preciso definir as variáveis `DB_URL`, `DB_USER`, `DB_PASSWORD` e `CORS_ORIGENS`. O fuso do restaurante vem de `APP_FUSO` e, se não for definido, vale `America/Sao_Paulo`. A lista completa, com `SERVER_PORT` e `TZ`, está em `variaveis.md` no repositório de infra. O banco precisa existir, e as tabelas são criadas pelas migrations ao subir.
 
 ## Endpoints do cardápio
 
@@ -51,6 +53,12 @@ Para subir a API é preciso definir as variáveis `DB_URL`, `DB_USER`, `DB_PASSW
 | POST | `/api/itens-cardapio` | Cria um item com `nome` e `preco`. |
 | PUT | `/api/itens-cardapio/{id}` | Altera nome e preço. |
 | PATCH | `/api/itens-cardapio/{id}/toggle-status` | Inativa ou reativa. Item não é excluído. |
+
+## Endpoints do dia
+
+| Método | Caminho | O que faz |
+|---|---|---|
+| GET | `/api/v1/dias/atual` | Devolve o dia em andamento e o cria no primeiro acesso, sem etapa de abertura. Traz data e hora de início, estado, aviso de dia iniciado em data anterior e quantidade de lançamentos. |
 
 ## Testes
 
