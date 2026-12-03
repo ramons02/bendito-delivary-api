@@ -50,6 +50,9 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * A venda em dinheiro sem `valorRecebido` deixa de ser aceita, e o `valorRecebido` informado em outra forma de pagamento passa a ser recusado.
 * O corpo de `GET /api/v1/dias/encerrados` passa a ser o `HistoricoDTO`; os campos de cada dia da HU-002 continuam presentes. A listagem sai do serviço do dia e passa a ter um só caminho, o serviço do histórico.
 
+### Corrigido
+* Método não permitido numa rota (por exemplo `POST` em `/api/v1/dias/encerrados` ou `DELETE` no resumo) responde `405` com o cabeçalho `Allow` e a mensagem "Método não permitido neste endereço.", e endereço inexistente responde `404` com "Endereço não encontrado.". Antes os dois respondiam `500` e eram registrados no log como erro interno.
+
 ## v0.1.0 (2026-11-30)
 
 ### Corrigido
