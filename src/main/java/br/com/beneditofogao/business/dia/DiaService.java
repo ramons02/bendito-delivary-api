@@ -152,7 +152,7 @@ public class DiaService extends GenericService<DiaModel, DiaDTO, IDiaRepository>
 
     @Override
     public List<DiaDTO> listarEncerrados() {
-        return repository.listarEncerradosComResumo().stream()
+        return repository.listarEncerradosComResumo(PeriodoFiltro.semFiltro()).stream()
                 .map(item -> mapper.toDto(item.dia(), item.resumo(), false))
                 .toList();
     }

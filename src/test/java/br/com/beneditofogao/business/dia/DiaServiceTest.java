@@ -266,7 +266,7 @@ class DiaServiceTest {
         DiaResumo resumo = new DiaResumo(12L, new BigDecimal("842.50"),
                 new BigDecimal("120.00"), new BigDecimal("50.00"),
                 new BigDecimal("722.50"));
-        when(repository.listarEncerradosComResumo())
+        when(repository.listarEncerradosComResumo(PeriodoFiltro.semFiltro()))
                 .thenReturn(List.of(new IDiaRepository.DiaComResumo(encerrado, resumo)));
 
         List<DiaDTO> itens = service.listarEncerrados();

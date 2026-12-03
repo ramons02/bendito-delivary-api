@@ -91,6 +91,37 @@ abstract class DiaIntegrationTestBase extends AbstractIntegrationTest {
         return restTemplate.getForEntity(url(ENCERRADOS), DiasEncerradosDTO.class);
     }
 
+    /**
+     * Dia encerrado inserido direto no banco, para datas passadas. Com {@code diferenca}
+     * nula o dia fica sem conferência (dado anterior à HU-008); com ela, o esperado é
+     * 100.00 e o contado, 100.00 mais a diferença.
+     */
+    protected Long inserirDiaEncerrado(String dataInicio, String horaInicio, String encerradoEm,
+                                       String diferenca) {
+        if (diferenca == null) {
+            return jdbc.queryForObject("""
+                    INSERT INTO dia (data_inicio, hora_inicio, estado, encerrado_em, data_hora_criacao, ativo)
+                    VALUES (?::date, ?::time, 'ENCERRADO', ?::timestamptz, now(), true)
+                    RETURNING id
+                    """, Long.class, dataInicio, horaInicio, encerradoEm);
+        }
+        return jdbc.queryForObject("""
+                INSERT INTO dia (data_inicio, hora_inicio, estado, encerrado_em, data_hora_criacao, ativo,
+                                 troco_inicial, valor_esperado, valor_contado, diferenca)
+                VALUES (?::date, ?::time, 'ENCERRADO', ?::timestamptz, now(), true,
+                        0, 100.00, 100.00 + ?::numeric, ?::numeric)
+                RETURNING id
+                """, Long.class, dataInicio, horaInicio, encerradoEm, diferenca, diferenca);
+    }
+
+    /** Venda em dinheiro ou saída da categoria informada, inserida direto no banco. */
+    protected Long lancarNoDia(Long diaId, String tipo, String valor, String categoria) {
+        if ("VENDA".equals(tipo)) {
+            return lancar(diaId, tipo, valor);
+        }
+        return lancarSaida(diaId, valor, categoria, "GAVETA");
+    }
+
     protected long contarDias() {
         return jdbc.queryForObject("SELECT COUNT(*) FROM dia", Long.class);
     }
