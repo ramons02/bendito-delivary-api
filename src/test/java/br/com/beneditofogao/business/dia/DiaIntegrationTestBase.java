@@ -1,5 +1,7 @@
 package br.com.beneditofogao.business.dia;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import br.com.beneditofogao.core.AbstractIntegrationTest;
 import java.util.HashMap;
 import java.util.List;
@@ -224,6 +226,35 @@ abstract class DiaIntegrationTestBase extends AbstractIntegrationTest {
         registrarVenda(dia.getId(), "30.00", "PIX");
         registrarSaida(dia.getId(), "45.00", "COMPRA_INSUMOS", "GAVETA");
         return dia;
+    }
+
+    /** Detalhe do dia encerrado (HU-010). */
+    protected ResponseEntity<DetalheDiaDTO> detalhe(Object diaId) {
+        return restTemplate.getForEntity(url("/api/v1/dias/" + diaId + "/detalhe"), DetalheDiaDTO.class);
+    }
+
+    /** Detalhe lido como mapa, para conferir o JSON cru e as respostas de erro. */
+    protected ResponseEntity<Map> detalheComoMapa(Object diaId) {
+        return restTemplate.getForEntity(url("/api/v1/dias/" + diaId + "/detalhe"), Map.class);
+    }
+
+    /**
+     * Confere o caixa com o contado e o troco informados (troco nulo fica em branco)
+     * e encerra com o esperado devolvido, como a tela da HU-008.
+     */
+    protected String encerrarConferindo(Long diaId, String contado, String troco) {
+        String id = diaId.toString();
+        Map<String, String> conferencia = corpo("diaId", id, "valorContado", contado);
+        if (troco != null) {
+            conferencia.put("trocoInicial", troco);
+        }
+        ResponseEntity<Map> resposta = conferir(conferencia);
+        assertEquals(200, resposta.getStatusCode().value());
+        String esperado = (String) resposta.getBody().get("valorEsperado");
+        Map<String, String> encerramento = new HashMap<>(conferencia);
+        encerramento.put("valorEsperado", esperado);
+        assertEquals(200, encerrarCom(encerramento).getStatusCode().value());
+        return esperado;
     }
 
     protected static Long idDe(ResponseEntity<Map> resposta) {
