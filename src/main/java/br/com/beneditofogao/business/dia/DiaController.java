@@ -16,12 +16,14 @@ public class DiaController {
     private final IDiaService service;
     private final IResumoDiaService resumoService;
     private final IHistoricoService historicoService;
+    private final IDetalheDiaService detalheService;
 
     public DiaController(IDiaService service, IResumoDiaService resumoService,
-                         IHistoricoService historicoService) {
+                         IHistoricoService historicoService, IDetalheDiaService detalheService) {
         this.service = service;
         this.resumoService = resumoService;
         this.historicoService = historicoService;
+        this.detalheService = detalheService;
     }
 
     @GetMapping("/atual")
@@ -58,5 +60,14 @@ public class DiaController {
     @GetMapping("/{diaId}/resumo")
     public ResponseEntity<ResumoDiaDTO> resumo(@PathVariable String diaId) {
         return ResponseEntity.ok(resumoService.obterResumo(diaId));
+    }
+
+    /**
+     * Detalhe de um dia encerrado (HU-010). Somente leitura: não há rota de escrita
+     * neste caminho. O identificador chega como texto e é interpretado pelo serviço.
+     */
+    @GetMapping("/{diaId}/detalhe")
+    public ResponseEntity<DetalheDiaDTO> detalhe(@PathVariable String diaId) {
+        return ResponseEntity.ok(detalheService.obterDetalhe(diaId));
     }
 }
