@@ -109,7 +109,7 @@ class DiaServiceTest {
     @Test
     void conflitoDeUnicidadeDevolveODiaJaCriado() {
         DiaModel existente = dia(9L, LocalDate.of(2026, 12, 2), LocalTime.of(8, 20));
-        when(repository.buscarEmAndamento()).thenReturn(Optional.empty(), Optional.of(existente));
+        when(repository.buscarEmAndamento()).thenReturn(Optional.empty()).thenReturn(Optional.of(existente));
         when(repository.salvar(any(DiaModel.class)))
                 .thenThrow(new DataIntegrityViolationException("unique_dia_em_andamento"));
         when(repository.resumo(9L)).thenReturn(semLancamentos());

@@ -32,7 +32,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void negocioContinuaCom422() {
-        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT,
             handler.handleNegocio(new NegocioException("regra")).getStatusCode());
     }
 
@@ -44,7 +44,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void businessContinuaCom422() {
-        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT,
             handler.handleBusiness(new BusinessException("regra")).getStatusCode());
     }
 
