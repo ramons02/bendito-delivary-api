@@ -18,7 +18,15 @@ public interface IDiaRepository extends IGenericRepository<DiaModel> {
 
     DiaModel inserirNovoDia(DiaModel dia);
 
-    List<DiaComResumo> listarEncerradosComResumo();
+    /**
+     * Dias encerrados com as somas de cada dia, do encerramento mais recente para o
+     * mais antigo. Filtra pela data de início, cada ponta só quando informada; sem
+     * datas, devolve todos, como na HU-002.
+     */
+    List<DiaComResumo> listarEncerradosComResumo(PeriodoFiltro filtro);
+
+    /** Se existe algum dia encerrado, com qualquer data. */
+    boolean existeDiaEncerrado();
 
     boolean existeLancamento(Long diaId);
 

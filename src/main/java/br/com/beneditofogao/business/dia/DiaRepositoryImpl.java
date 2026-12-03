@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
@@ -119,8 +120,25 @@ public class DiaRepositoryImpl extends AbstractRepository<DiaModel> implements I
                 }, diaId);
     }
 
+    /**
+     * Consulta do histórico (HU-002 estendida pela HU-009). Filtra pela data de início,
+     * cada ponta só quando informada. As somas por dia seguem o Artigo VIII e excluem
+     * o estornado (HU-007); a contagem inclui todos. A diferença vem da coluna
+     * {@code diferenca} gravada no fechamento (HU-008), lida pelo mapeador do dia,
+     * nula quando o dia não tem valor contado.
+     */
     @Override
-    public List<DiaComResumo> listarEncerradosComResumo() {
+    public List<DiaComResumo> listarEncerradosComResumo(PeriodoFiltro filtro) {
+        StringBuilder condicoes = new StringBuilder("d.estado = 'ENCERRADO' AND d.ativo = true");
+        List<Object> parametros = new ArrayList<>();
+        if (filtro.dataInicial() != null) {
+            condicoes.append(" AND d.data_inicio >= ?");
+            parametros.add(Date.valueOf(filtro.dataInicial()));
+        }
+        if (filtro.dataFinal() != null) {
+            condicoes.append(" AND d.data_inicio <= ?");
+            parametros.add(Date.valueOf(filtro.dataFinal()));
+        }
         String sql = """
                 SELECT d.*,
                        (SELECT COUNT(*) FROM lancamento l
@@ -132,21 +150,28 @@ public class DiaRepositoryImpl extends AbstractRepository<DiaModel> implements I
                        COALESCE((SELECT SUM(l.valor) FROM lancamento l
                          WHERE l.dia_id = d.id AND l.ativo = true AND %s), 0) AS total_sangrias
                 FROM dia d
-                WHERE d.estado = 'ENCERRADO' AND d.ativo = true
+                WHERE %s
                 ORDER BY d.encerrado_em DESC, d.id DESC
                 """.formatted(FiltrosLancamento.VENDA, FiltrosLancamento.DESPESA,
-                FiltrosLancamento.SANGRIA);
+                FiltrosLancamento.SANGRIA, condicoes);
         return jdbc.query(sql, (rs, rowNum) -> {
             DiaModel dia = getRowMapper().mapRow(rs, rowNum);
             BigDecimal entradas = rs.getBigDecimal("total_entradas");
             BigDecimal despesas = rs.getBigDecimal("total_despesas");
             // A sangria não é despesa e não entra no resultado (Art. VIII).
-            // O estorno é acrescentado pela HU-007.
             BigDecimal sangrias = rs.getBigDecimal("total_sangrias");
             DiaResumo resumo = new DiaResumo(rs.getLong("total_lancamentos"), entradas, despesas,
                     sangrias, entradas.subtract(despesas));
             return new DiaComResumo(dia, resumo);
-        });
+        }, parametros.toArray());
+    }
+
+    @Override
+    public boolean existeDiaEncerrado() {
+        Boolean existe = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM dia WHERE estado = 'ENCERRADO' AND ativo = true)",
+                Boolean.class);
+        return Boolean.TRUE.equals(existe);
     }
 
     @Override

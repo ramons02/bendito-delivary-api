@@ -22,7 +22,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -256,33 +255,6 @@ class DiaServiceTest {
 
         assertEquals(DiaMensagens.DIA_ID_OBRIGATORIO, ex.getMessage());
         verify(repository, never()).buscarPorId(any());
-    }
-
-    @Test
-    void listarEncerradosMapeiaOsValoresDoFechamento() {
-        DiaModel encerrado = dia(17L, LocalDate.of(2026, 12, 2), LocalTime.of(8, 15));
-        encerrado.setEstado(EstadoDia.ENCERRADO);
-        encerrado.setEncerradoEm(OffsetDateTime.parse("2026-12-02T23:48:12-03:00"));
-        DiaResumo resumo = new DiaResumo(12L, new BigDecimal("842.50"),
-                new BigDecimal("120.00"), new BigDecimal("50.00"),
-                new BigDecimal("722.50"));
-        when(repository.listarEncerradosComResumo())
-                .thenReturn(List.of(new IDiaRepository.DiaComResumo(encerrado, resumo)));
-
-        List<DiaDTO> itens = service.listarEncerrados();
-
-        assertEquals(1, itens.size());
-        DiaDTO item = itens.get(0);
-        assertEquals(17L, item.getId());
-        assertEquals("2026-12-02", item.getDataInicio());
-        assertEquals("08:15:00", item.getHoraInicio());
-        assertEquals("ENCERRADO", item.getEstado());
-        assertEquals("2026-12-02T23:48:12-03:00", item.getEncerradoEm());
-        assertEquals(12L, item.getTotalLancamentos());
-        assertEquals("842.50", item.getTotalEntradas());
-        assertEquals("120.00", item.getTotalDespesas());
-        assertEquals("50.00", item.getTotalSangrias());
-        assertEquals("722.50", item.getResultado());
     }
 
     private DiaModel dia(Long id, LocalDate dataInicio, LocalTime horaInicio) {

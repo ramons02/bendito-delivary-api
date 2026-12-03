@@ -8,7 +8,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -148,13 +147,6 @@ public class DiaService extends GenericService<DiaModel, DiaDTO, IDiaRepository>
 
     private static String texto(BigDecimal valor) {
         return valor.setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString();
-    }
-
-    @Override
-    public List<DiaDTO> listarEncerrados() {
-        return repository.listarEncerradosComResumo().stream()
-                .map(item -> mapper.toDto(item.dia(), item.resumo(), false))
-                .toList();
     }
 
     @Override
