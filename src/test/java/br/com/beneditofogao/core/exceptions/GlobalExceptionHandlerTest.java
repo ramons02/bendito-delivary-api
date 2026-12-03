@@ -5,9 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import br.com.beneditofogao.core.controllers.response.ApiResponse;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 class GlobalExceptionHandlerTest {
 
@@ -52,5 +58,29 @@ class GlobalExceptionHandlerTest {
     void validacaoDeCampoContinuaCom400() {
         assertEquals(HttpStatus.BAD_REQUEST,
             handler.handleFieldValidation(new FieldValidationException("nome", "obrigatório")).getStatusCode());
+    }
+
+    @Test
+    void metodoNaoPermitidoDevolve405ComOsMetodosAceitos() {
+        HttpRequestMethodNotSupportedException e = new HttpRequestMethodNotSupportedException("POST", List.of("GET"));
+
+        ResponseEntity<ApiResponse<Void>> resposta = handler.handleMetodoNaoPermitido(e);
+
+        assertEquals(HttpStatus.METHOD_NOT_ALLOWED, resposta.getStatusCode());
+        assertEquals(Set.of(HttpMethod.GET), resposta.getHeaders().getAllow());
+        assertNotNull(resposta.getBody());
+        assertEquals("Método não permitido neste endereço.", resposta.getBody().getMensagem());
+    }
+
+    @Test
+    void enderecoInexistenteDevolve404() {
+        NoResourceFoundException e = new NoResourceFoundException(HttpMethod.GET, "/api/v1/nada", "api/v1/nada");
+
+        ResponseEntity<ApiResponse<Void>> resposta = handler.handleEnderecoInexistente(e);
+
+        assertEquals(HttpStatus.NOT_FOUND, resposta.getStatusCode());
+        assertNotNull(resposta.getBody());
+        assertEquals("Endereço não encontrado.", resposta.getBody().getMensagem());
+        assertFalse(resposta.getHeaders().containsHeader(HttpHeaders.ALLOW));
     }
 }
