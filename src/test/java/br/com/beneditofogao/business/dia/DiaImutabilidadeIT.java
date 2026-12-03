@@ -34,18 +34,20 @@ class DiaImutabilidadeIT extends DiaIntegrationTestBase {
         Set<String> padroes = rotasDoDia.keySet().stream()
                 .flatMap(info -> info.getPatternValues().stream())
                 .collect(Collectors.toSet());
-        // O resumo da HU-006 é só leitura e entra na lista como GET.
+        // O resumo da HU-006 é só leitura e entra na lista como GET. A conferência da
+        // HU-008 é POST por levar o valor contado no corpo, mas só lê e nunca grava.
         assertEquals(Set.of("/api/v1/dias/atual", "/api/v1/dias/atual/encerrar",
-                "/api/v1/dias/encerrados", "/api/v1/dias/{diaId}/resumo"), padroes);
+                "/api/v1/dias/atual/conferir", "/api/v1/dias/encerrados", "/api/v1/dias/{diaId}/resumo"),
+                padroes);
 
         for (Map.Entry<RequestMappingInfo, ?> rota : rotasDoDia.entrySet()) {
             Set<RequestMethod> metodos = rota.getKey().getMethodsCondition().getMethods();
             assertTrue(metodos.stream().allMatch(m -> m == RequestMethod.GET || m == RequestMethod.POST),
                     "rota de escrita inesperada: " + rota.getKey());
             if (metodos.contains(RequestMethod.POST)) {
-                assertEquals(Set.of("/api/v1/dias/atual/encerrar"),
-                        rota.getKey().getPatternValues(),
-                        "o unico POST do dia deve ser o encerramento");
+                assertTrue(Set.of("/api/v1/dias/atual/encerrar", "/api/v1/dias/atual/conferir")
+                                .containsAll(rota.getKey().getPatternValues()),
+                        "os unicos POST do dia devem ser o encerramento e a conferencia, que so le");
             }
         }
     }

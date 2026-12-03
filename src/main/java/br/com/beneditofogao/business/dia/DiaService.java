@@ -1,7 +1,9 @@
 package br.com.beneditofogao.business.dia;
 
 import br.com.beneditofogao.core.exceptions.BusinessException;
+import br.com.beneditofogao.core.exceptions.FieldValidationException;
 import br.com.beneditofogao.core.services.GenericService;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -9,6 +11,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service("businessDiaService")
@@ -16,12 +19,18 @@ public class DiaService extends GenericService<DiaModel, DiaDTO, IDiaRepository>
 
     private final DiaMapper mapper;
     private final IDiaValidation validation;
+    private final IFechamentoValidation fechamentoValidation;
+    private final IResumoDiaRepository resumoRepository;
     private final Clock relogio;
 
-    public DiaService(IDiaRepository repository, DiaMapper mapper, IDiaValidation validation, Clock relogio) {
+    public DiaService(IDiaRepository repository, DiaMapper mapper, IDiaValidation validation,
+                      IFechamentoValidation fechamentoValidation, IResumoDiaRepository resumoRepository,
+                      Clock relogio) {
         super(repository, "Dia");
         this.mapper = mapper;
         this.validation = validation;
+        this.fechamentoValidation = fechamentoValidation;
+        this.resumoRepository = resumoRepository;
         this.relogio = relogio;
     }
 
@@ -47,10 +56,42 @@ public class DiaService extends GenericService<DiaModel, DiaDTO, IDiaRepository>
         }
     }
 
+    /**
+     * Ordem do contrato: diaId presente, valores, existência do dia, dia em andamento
+     * e dia com movimentações. Lê o dia sem trava, numa transação só de leitura.
+     */
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ConferenciaDTO conferirCaixa(FechamentoEntradaDTO entrada) {
+        FechamentoEntradaDTO corpo = entrada == null ? FechamentoEntradaDTO.vazia() : entrada;
+        exigirDiaId(corpo.diaId());
+        ValoresFechamento valores = fechamentoValidation.validar(corpo, false);
+        Long id = validation.interpretarDiaId(corpo.diaId());
+        DiaModel dia = repository.buscarPorId(id).orElseThrow(DiaNaoEncontradoException::new);
+        if (dia.getEstado() != EstadoDia.EM_ANDAMENTO) {
+            throw new BusinessException(DiaMensagens.DIA_JA_ENCERRADO);
+        }
+        validation.validarTemMovimentacoes(repository.existeLancamento(id));
+
+        BigDecimal esperado = FechamentoCalculo.esperado(dinheiroEmGaveta(id), valores.trocoInicial());
+        BigDecimal diferenca = FechamentoCalculo.diferenca(valores.valorContado(), esperado);
+        return new ConferenciaDTO(id, texto(valores.trocoInicial()), texto(esperado),
+                texto(valores.valorContado()), texto(diferenca),
+                FechamentoCalculo.situacao(diferenca).name());
+    }
+
+    /**
+     * Transição da HU-002 com os valores da conferência. Depois da trava e das regras
+     * de dia, recalcula o esperado na mesma transação e recusa se mudou, para que o
+     * dia nunca seja encerrado com uma diferença que o responsável não viu.
+     */
     @Override
     @Transactional
-    public EncerramentoDiaDTO encerrarDia(String diaId) {
-        Long id = validation.interpretarDiaId(diaId);
+    public EncerramentoDiaDTO encerrarDia(FechamentoEntradaDTO entrada) {
+        FechamentoEntradaDTO corpo = entrada == null ? FechamentoEntradaDTO.vazia() : entrada;
+        exigirDiaId(corpo.diaId());
+        ValoresFechamento valores = fechamentoValidation.validar(corpo, true);
+        Long id = validation.interpretarDiaId(corpo.diaId());
         DiaModel dia = repository.buscarPorId(id)
                 .orElseThrow(() -> new DiaNaoEncontradoException());
 
@@ -67,9 +108,18 @@ public class DiaService extends GenericService<DiaModel, DiaDTO, IDiaRepository>
         validation.validarEncerramento(dia, emAndamento);
         validation.validarTemMovimentacoes(repository.existeLancamento(id));
 
+        BigDecimal esperado = FechamentoCalculo.esperado(dinheiroEmGaveta(id), valores.trocoInicial());
+        if (esperado.compareTo(valores.valorEsperado()) != 0) {
+            throw new BusinessException(FechamentoMensagens.CONFERENCIA_DESATUALIZADA);
+        }
+
         OffsetDateTime agora = OffsetDateTime.now(relogio).withNano(0);
         dia.setEstado(EstadoDia.ENCERRADO);
         dia.setEncerradoEm(agora);
+        dia.setTrocoInicial(valores.trocoInicial());
+        dia.setValorEsperado(esperado);
+        dia.setValorContado(valores.valorContado());
+        dia.setDiferenca(FechamentoCalculo.diferenca(valores.valorContado(), esperado));
         repository.encerrar(dia);
 
         DiaModel novo = new DiaModel();
@@ -80,7 +130,24 @@ public class DiaService extends GenericService<DiaModel, DiaDTO, IDiaRepository>
         validation.validar(novo);
         novo = repository.inserirNovoDia(novo);
 
-        return new EncerramentoDiaDTO(toDTO(dia), toDTO(novo));
+        return new EncerramentoDiaDTO(mapper.comConferencia(toDTO(dia), dia), toDTO(novo));
+    }
+
+    /** Só a presença do diaId vem antes dos valores; o formato dele é conferido depois. */
+    private void exigirDiaId(String diaId) {
+        if (diaId == null || diaId.isBlank()) {
+            throw new FieldValidationException("diaId", DiaMensagens.DIA_ID_OBRIGATORIO);
+        }
+    }
+
+    /** Dinheiro em gaveta do resumo da HU-006: vendas em dinheiro menos saídas da gaveta. */
+    private BigDecimal dinheiroEmGaveta(Long diaId) {
+        ResumoDiaTotais totais = resumoRepository.somarTotais(diaId);
+        return totais.vendasEmDinheiro().subtract(totais.saidasDaGaveta());
+    }
+
+    private static String texto(BigDecimal valor) {
+        return valor.setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString();
     }
 
     @Override

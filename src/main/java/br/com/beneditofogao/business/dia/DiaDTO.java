@@ -1,6 +1,7 @@
 package br.com.beneditofogao.business.dia;
 
 import br.com.beneditofogao.core.dtos.BaseDTO;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 public class DiaDTO extends BaseDTO {
 
@@ -14,6 +15,18 @@ public class DiaDTO extends BaseDTO {
     private String totalDespesas;
     private String totalSangrias;
     private String resultado;
+
+    // Valores da conferência (HU-008): só no dia encerrado da resposta do encerramento.
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String trocoInicial;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String valorEsperado;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String valorContado;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String diferenca;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String situacao;
 
     public String getDataInicio() { return dataInicio; }
     public void setDataInicio(String dataInicio) { this.dataInicio = dataInicio; }
@@ -37,4 +50,14 @@ public class DiaDTO extends BaseDTO {
     public void setTotalSangrias(String totalSangrias) { this.totalSangrias = totalSangrias; }
     public String getResultado() { return resultado; }
     public void setResultado(String resultado) { this.resultado = resultado; }
+    public String getTrocoInicial() { return trocoInicial; }
+    public void setTrocoInicial(String trocoInicial) { this.trocoInicial = trocoInicial; }
+    public String getValorEsperado() { return valorEsperado; }
+    public void setValorEsperado(String valorEsperado) { this.valorEsperado = valorEsperado; }
+    public String getValorContado() { return valorContado; }
+    public void setValorContado(String valorContado) { this.valorContado = valorContado; }
+    public String getDiferenca() { return diferenca; }
+    public void setDiferenca(String diferenca) { this.diferenca = diferenca; }
+    public String getSituacao() { return situacao; }
+    public void setSituacao(String situacao) { this.situacao = situacao; }
 }

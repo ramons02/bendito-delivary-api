@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -41,12 +42,16 @@ class DiaServiceTest {
 
     @Mock IDiaRepository repository;
     @Mock IDiaValidation validation;
+    @Mock IResumoDiaRepository resumoRepository;
 
     DiaService service;
 
     @BeforeEach
     void preparar() {
-        service = new DiaService(repository, new DiaMapper(), validation, RELOGIO);
+        service = new DiaService(repository, new DiaMapper(), validation, new FechamentoValidation(),
+                resumoRepository, RELOGIO);
+        // Esperado zero, igual ao do corpo de FechamentoTesteApoio.entrada (HU-008).
+        lenient().when(resumoRepository.somarTotais(any())).thenReturn(FechamentoTesteApoio.totaisZerados());
     }
 
     @Test
@@ -143,7 +148,7 @@ class DiaServiceTest {
                 BigDecimal.ZERO, new BigDecimal("10.00")));
         when(repository.resumo(18L)).thenReturn(semLancamentos());
 
-        EncerramentoDiaDTO resposta = service.encerrarDia("17");
+        EncerramentoDiaDTO resposta = service.encerrarDia(FechamentoTesteApoio.entrada("17"));
 
         assertNotNull(resposta);
         assertEquals(17L, resposta.diaEncerrado().getId());
@@ -179,7 +184,7 @@ class DiaServiceTest {
         doThrow(new BusinessException(DiaMensagens.DIA_JA_ENCERRADO))
                 .when(validation).validarEncerramento(antigo, novo);
 
-        var ex = assertThrows(BusinessException.class, () -> service.encerrarDia("17"));
+        var ex = assertThrows(BusinessException.class, () -> service.encerrarDia(FechamentoTesteApoio.entrada("17")));
 
         assertEquals(DiaMensagens.DIA_JA_ENCERRADO, ex.getMessage());
         verify(repository, never()).encerrar(any());
@@ -196,7 +201,7 @@ class DiaServiceTest {
         doThrow(new BusinessException(DiaMensagens.DIA_SEM_MOVIMENTACOES))
                 .when(validation).validarTemMovimentacoes(false);
 
-        var ex = assertThrows(BusinessException.class, () -> service.encerrarDia("17"));
+        var ex = assertThrows(BusinessException.class, () -> service.encerrarDia(FechamentoTesteApoio.entrada("17")));
 
         assertEquals(DiaMensagens.DIA_SEM_MOVIMENTACOES, ex.getMessage());
         verify(repository, never()).encerrar(any());
@@ -211,7 +216,7 @@ class DiaServiceTest {
         when(repository.buscarEmAndamentoParaAtualizacao()).thenReturn(Optional.empty());
 
         var ex = assertThrows(EntidadeNaoEncontradaException.class,
-                () -> service.encerrarDia("17"));
+                () -> service.encerrarDia(FechamentoTesteApoio.entrada("17")));
 
         assertEquals(DiaMensagens.SEM_DIA_EM_ANDAMENTO, ex.getMessage());
         verify(repository, never()).encerrar(any());
@@ -226,7 +231,7 @@ class DiaServiceTest {
         when(repository.buscarEmAndamentoParaAtualizacao()).thenReturn(Optional.empty());
         when(repository.buscarEmAndamento()).thenReturn(Optional.of(novo));
 
-        var ex = assertThrows(BusinessException.class, () -> service.encerrarDia("17"));
+        var ex = assertThrows(BusinessException.class, () -> service.encerrarDia(FechamentoTesteApoio.entrada("17")));
 
         assertEquals(DiaMensagens.DIA_JA_ENCERRADO, ex.getMessage());
         verify(repository, never()).encerrar(any());
@@ -239,7 +244,7 @@ class DiaServiceTest {
         when(repository.buscarPorId(999L)).thenReturn(Optional.empty());
 
         var ex = assertThrows(EntidadeNaoEncontradaException.class,
-                () -> service.encerrarDia("999"));
+                () -> service.encerrarDia(FechamentoTesteApoio.entrada("999")));
 
         assertEquals(DiaMensagens.DIA_NAO_ENCONTRADO, ex.getMessage());
         verify(repository, never()).buscarEmAndamentoParaAtualizacao();
@@ -247,10 +252,8 @@ class DiaServiceTest {
 
     @Test
     void encerrarDiaComIdEmBrancoRespondeCampoObrigatorio() {
-        when(validation.interpretarDiaId(" "))
-                .thenThrow(new FieldValidationException("diaId", DiaMensagens.DIA_ID_OBRIGATORIO));
-
-        var ex = assertThrows(FieldValidationException.class, () -> service.encerrarDia(" "));
+        // Desde a HU-008 a presença do diaId é conferida pelo serviço, antes dos valores.
+        var ex = assertThrows(FieldValidationException.class, () -> service.encerrarDia(FechamentoTesteApoio.entrada(" ")));
 
         assertEquals(DiaMensagens.DIA_ID_OBRIGATORIO, ex.getMessage());
         verify(repository, never()).buscarPorId(any());

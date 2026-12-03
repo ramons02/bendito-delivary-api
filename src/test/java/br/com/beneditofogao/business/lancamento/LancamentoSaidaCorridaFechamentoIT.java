@@ -46,7 +46,10 @@ class LancamentoSaidaCorridaFechamentoIT extends LancamentoIntegrationTestBase {
             });
             Future<ResponseEntity<EncerramentoDiaDTO>> fechamento = executor.submit(() -> {
                 largada.await();
-                return encerrar(dia.getId());
+                // Uma saída da gaveta entre a conferência e a confirmação desatualiza a
+                // conferência (HU-008); a tela confere de novo, e o teste faz o mesmo.
+                ResponseEntity<EncerramentoDiaDTO> primeira = encerrar(dia.getId());
+                return primeira.getStatusCode().value() == 422 ? encerrar(dia.getId()) : primeira;
             });
 
             largada.countDown();
