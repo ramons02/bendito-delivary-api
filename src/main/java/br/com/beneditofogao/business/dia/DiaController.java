@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -14,10 +15,13 @@ public class DiaController {
 
     private final IDiaService service;
     private final IResumoDiaService resumoService;
+    private final IHistoricoService historicoService;
 
-    public DiaController(IDiaService service, IResumoDiaService resumoService) {
+    public DiaController(IDiaService service, IResumoDiaService resumoService,
+                         IHistoricoService historicoService) {
         this.service = service;
         this.resumoService = resumoService;
+        this.historicoService = historicoService;
     }
 
     @GetMapping("/atual")
@@ -38,9 +42,16 @@ public class DiaController {
         return ResponseEntity.ok(service.encerrarDia(entrada));
     }
 
+    /**
+     * Histórico de dias encerrados (HU-002 estendida pela HU-009). Somente leitura. As
+     * datas chegam como texto e são interpretadas pelo serviço, para que um valor
+     * inválido responda 400 com a mensagem fixa, e não erro de conversão.
+     */
     @GetMapping("/encerrados")
-    public ResponseEntity<DiasEncerradosDTO> encerrados() {
-        return ResponseEntity.ok(new DiasEncerradosDTO(service.listarEncerrados()));
+    public ResponseEntity<HistoricoDTO> encerrados(
+            @RequestParam(required = false) String dataInicial,
+            @RequestParam(required = false) String dataFinal) {
+        return ResponseEntity.ok(historicoService.listar(dataInicial, dataFinal));
     }
 
     /** Somente leitura: não há rota de escrita neste caminho. */
