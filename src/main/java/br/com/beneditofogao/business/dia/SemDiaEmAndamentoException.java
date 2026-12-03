@@ -7,6 +7,8 @@ import br.com.beneditofogao.core.exceptions.EntidadeNaoEncontradaException;
  */
 public class SemDiaEmAndamentoException extends EntidadeNaoEncontradaException {
 
+    private static final long serialVersionUID = 1L;
+
     public SemDiaEmAndamentoException() {
         super("Dia em andamento", 0L);
     }

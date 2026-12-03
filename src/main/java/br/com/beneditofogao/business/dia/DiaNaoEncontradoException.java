@@ -8,6 +8,8 @@ import br.com.beneditofogao.core.exceptions.EntidadeNaoEncontradaException;
  */
 public class DiaNaoEncontradoException extends EntidadeNaoEncontradaException {
 
+    private static final long serialVersionUID = 1L;
+
     public DiaNaoEncontradoException() {
         super("Dia", 0L);
     }

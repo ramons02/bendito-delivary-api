@@ -7,6 +7,8 @@ package br.com.beneditofogao.business.dia;
 public final class DiaMensagens {
 
     public static final String DIA_NAO_ENCONTRADO = "Dia não encontrado.";
+    /** Detalhe pedido para o dia em andamento (HU-010): 422. */
+    public static final String DIA_NAO_ENCERRADO = "Este dia ainda não foi encerrado.";
     public static final String SEM_DIA_EM_ANDAMENTO = "Não há dia em andamento para encerrar.";
     public static final String DIA_ID_OBRIGATORIO = "Informe o dia que está sendo encerrado.";
     public static final String DIA_SEM_MOVIMENTACOES =

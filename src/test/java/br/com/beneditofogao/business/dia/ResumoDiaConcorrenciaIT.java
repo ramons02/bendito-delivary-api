@@ -88,7 +88,13 @@ class ResumoDiaConcorrenciaIT extends DiaIntegrationTestBase {
 
             largada.countDown();
             Thread.sleep(300);
-            assertEquals(200, encerrar(dia.toString()).getStatusCode().value());
+            // Desde a HU-008 o fechamento recusa (422) quando um lançamento entra entre a
+            // conferência e a confirmação; com gravações contínuas, confere e tenta de novo.
+            int statusFechamento = 0;
+            for (int tentativa = 0; tentativa < 20 && statusFechamento != 200; tentativa++) {
+                statusFechamento = encerrar(dia.toString()).getStatusCode().value();
+            }
+            assertEquals(200, statusFechamento);
             for (Future<?> escritor : escritores) {
                 escritor.get(60, TimeUnit.SECONDS);
             }

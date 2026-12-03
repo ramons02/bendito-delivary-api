@@ -1,7 +1,6 @@
 package br.com.beneditofogao.business.dia;
 
 import br.com.beneditofogao.core.services.IGenericService;
-import java.util.List;
 
 public interface IDiaService extends IGenericService<DiaDTO> {
 
@@ -12,6 +11,4 @@ public interface IDiaService extends IGenericService<DiaDTO> {
 
     /** Encerra o dia com os valores da conferência, recalculando o esperado sob a trava. */
     EncerramentoDiaDTO encerrarDia(FechamentoEntradaDTO entrada);
-
-    List<DiaDTO> listarEncerrados();
 }

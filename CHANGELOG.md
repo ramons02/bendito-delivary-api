@@ -40,11 +40,21 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * O corpo de `POST /api/v1/dias/atual/encerrar` passa a exigir `valorContado` e `valorEsperado`, com `trocoInicial` opcional. O servidor recalcula o esperado depois de travar o dia e recusa com `Os lançamentos do dia mudaram depois da conferência. Confira o caixa de novo.` se ele mudou; se não mudou, grava no dia encerrado o troco, o esperado, o contado e a diferença, e devolve os quatro e a situação em `diaEncerrado`.
 * Oito mensagens fixas novas do fechamento, conferidas por teste, com os campos validados na ordem `diaId`, `valorContado`, `trocoInicial` e `valorEsperado`, antes da existência do dia. Teto de `999999.99` para o contado e o troco.
 * Migration V9 com `troco_inicial`, `valor_esperado`, `valor_contado` e `diferenca` no dia, nulos no dia em andamento, e restrições de faixa e de coerência da diferença no banco.
+* Filtro por período no histórico: `GET /api/v1/dias/encerrados` aceita `dataInicial` e `dataFinal` opcionais (`AAAA-MM-DD`, pela data de início do dia), com as duas pontas incluídas, e recusa data inválida com `400` e mensagem fixa por campo, `dataInicial` conferida antes de `dataFinal`.
+* A resposta do histórico traz `hoje` (data do restaurante), `historicoVazio`, os totais do período (dias, entradas, despesas, sangrias e resultado, em decimal exato) e, em cada dia, a `diferenca` do fechamento e a `situacao` `SOBRA`, `FALTA` ou `EXATO`, nulas sem valor contado.
+* Lista, totais e indicador de histórico vazio lidos na mesma transação somente de leitura com isolamento `REPEATABLE_READ`, para que todos sejam do mesmo instante.
+* Consulta detalhada de um dia encerrado em `GET /api/v1/dias/{diaId}/detalhe`, somente leitura: o dia com `encerradoEm`, o resumo igual ao de `GET /api/v1/dias/{diaId}/resumo`, os valores do fechamento gravados no encerramento (troco que estava na gaveta, esperado, contado e diferença) com a situação `SOBRA`, `FALTA` ou `EXATO` derivada do sinal da diferença, e as movimentações iguais às da listagem do dia, inclusive as estornadas. O dia encerrado sem conferência traz o fechamento todo nulo.
+* `itensVendidos`, `itensVendidosTotal` e `pedidos` já fazem parte da resposta do detalhe e vêm vazios e zerados até existirem os pedidos.
+* Todas as partes do detalhe são lidas na mesma transação somente de leitura com isolamento `REPEATABLE_READ`. O `diaId` segue a regra do `IdRotaFormato` (`404` com `Dia não encontrado.`), e o dia em andamento é recusado com `422` e a mensagem fixa `Este dia ainda não foi encerrado.`.
 
 ### Mudou
 * As condições de soma de entradas, despesas e sangrias ficam em um único lugar, usado pela leitura do dia atual, pelo histórico e pelo resumo do dia.
 * A rota de lançamentos passa a aceitar o tipo `SAIDA`, e a venda que traga `categoria` ou `origemRecurso` passa a ser recusada.
 * A venda em dinheiro sem `valorRecebido` deixa de ser aceita, e o `valorRecebido` informado em outra forma de pagamento passa a ser recusado.
+* O corpo de `GET /api/v1/dias/encerrados` passa a ser o `HistoricoDTO`; os campos de cada dia da HU-002 continuam presentes. A listagem sai do serviço do dia e passa a ter um só caminho, o serviço do histórico.
+
+### Corrigido
+* Método não permitido numa rota (por exemplo `POST` em `/api/v1/dias/encerrados` ou `DELETE` no resumo) responde `405` com o cabeçalho `Allow` e a mensagem "Método não permitido neste endereço.", e endereço inexistente responde `404` com "Endereço não encontrado.". Antes os dois respondiam `500` e eram registrados no log como erro interno.
 
 ## v0.1.0 (2026-11-30)
 

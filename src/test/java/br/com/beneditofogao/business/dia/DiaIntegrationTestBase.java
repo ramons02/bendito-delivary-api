@@ -1,5 +1,7 @@
 package br.com.beneditofogao.business.dia;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import br.com.beneditofogao.core.AbstractIntegrationTest;
 import java.util.HashMap;
 import java.util.List;
@@ -89,6 +91,37 @@ abstract class DiaIntegrationTestBase extends AbstractIntegrationTest {
 
     protected ResponseEntity<DiasEncerradosDTO> historico() {
         return restTemplate.getForEntity(url(ENCERRADOS), DiasEncerradosDTO.class);
+    }
+
+    /**
+     * Dia encerrado inserido direto no banco, para datas passadas. Com {@code diferenca}
+     * nula o dia fica sem conferência (dado anterior à HU-008); com ela, o esperado é
+     * 100.00 e o contado, 100.00 mais a diferença.
+     */
+    protected Long inserirDiaEncerrado(String dataInicio, String horaInicio, String encerradoEm,
+                                       String diferenca) {
+        if (diferenca == null) {
+            return jdbc.queryForObject("""
+                    INSERT INTO dia (data_inicio, hora_inicio, estado, encerrado_em, data_hora_criacao, ativo)
+                    VALUES (?::date, ?::time, 'ENCERRADO', ?::timestamptz, now(), true)
+                    RETURNING id
+                    """, Long.class, dataInicio, horaInicio, encerradoEm);
+        }
+        return jdbc.queryForObject("""
+                INSERT INTO dia (data_inicio, hora_inicio, estado, encerrado_em, data_hora_criacao, ativo,
+                                 troco_inicial, valor_esperado, valor_contado, diferenca)
+                VALUES (?::date, ?::time, 'ENCERRADO', ?::timestamptz, now(), true,
+                        0, 100.00, 100.00 + ?::numeric, ?::numeric)
+                RETURNING id
+                """, Long.class, dataInicio, horaInicio, encerradoEm, diferenca, diferenca);
+    }
+
+    /** Venda em dinheiro ou saída da categoria informada, inserida direto no banco. */
+    protected Long lancarNoDia(Long diaId, String tipo, String valor, String categoria) {
+        if ("VENDA".equals(tipo)) {
+            return lancar(diaId, tipo, valor);
+        }
+        return lancarSaida(diaId, valor, categoria, "GAVETA");
     }
 
     protected long contarDias() {
@@ -193,6 +226,35 @@ abstract class DiaIntegrationTestBase extends AbstractIntegrationTest {
         registrarVenda(dia.getId(), "30.00", "PIX");
         registrarSaida(dia.getId(), "45.00", "COMPRA_INSUMOS", "GAVETA");
         return dia;
+    }
+
+    /** Detalhe do dia encerrado (HU-010). */
+    protected ResponseEntity<DetalheDiaDTO> detalhe(Object diaId) {
+        return restTemplate.getForEntity(url("/api/v1/dias/" + diaId + "/detalhe"), DetalheDiaDTO.class);
+    }
+
+    /** Detalhe lido como mapa, para conferir o JSON cru e as respostas de erro. */
+    protected ResponseEntity<Map> detalheComoMapa(Object diaId) {
+        return restTemplate.getForEntity(url("/api/v1/dias/" + diaId + "/detalhe"), Map.class);
+    }
+
+    /**
+     * Confere o caixa com o contado e o troco informados (troco nulo fica em branco)
+     * e encerra com o esperado devolvido, como a tela da HU-008.
+     */
+    protected String encerrarConferindo(Long diaId, String contado, String troco) {
+        String id = diaId.toString();
+        Map<String, String> conferencia = corpo("diaId", id, "valorContado", contado);
+        if (troco != null) {
+            conferencia.put("trocoInicial", troco);
+        }
+        ResponseEntity<Map> resposta = conferir(conferencia);
+        assertEquals(200, resposta.getStatusCode().value());
+        String esperado = (String) resposta.getBody().get("valorEsperado");
+        Map<String, String> encerramento = new HashMap<>(conferencia);
+        encerramento.put("valorEsperado", esperado);
+        assertEquals(200, encerrarCom(encerramento).getStatusCode().value());
+        return esperado;
     }
 
     protected static Long idDe(ResponseEntity<Map> resposta) {
