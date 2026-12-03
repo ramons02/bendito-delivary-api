@@ -21,6 +21,7 @@ class DiaFusoTest {
 
     @Mock IDiaRepository repository;
     @Mock IDiaValidation validation;
+    @Mock IResumoDiaRepository resumoRepository;
 
     @Test
     void oNovoDiaUsaADataEHoraDoFusoDoRestaurante() {
@@ -47,9 +48,12 @@ class DiaFusoTest {
         when(repository.resumo(10L)).thenReturn(vazio());
         when(repository.resumo(11L)).thenReturn(vazio());
 
-        DiaService service = new DiaService(repository, new DiaMapper(), validation, relogio);
+        when(resumoRepository.somarTotais(10L)).thenReturn(FechamentoTesteApoio.totaisZerados());
 
-        EncerramentoDiaDTO resposta = service.encerrarDia("10");
+        DiaService service = new DiaService(repository, new DiaMapper(), validation, new FechamentoValidation(),
+                resumoRepository, relogio);
+
+        EncerramentoDiaDTO resposta = service.encerrarDia(FechamentoTesteApoio.entrada("10"));
 
         assertEquals("2026-12-02", resposta.diaEmAndamento().getDataInicio());
         assertEquals("23:30:00", resposta.diaEmAndamento().getHoraInicio());

@@ -25,12 +25,14 @@ class DiaServiceDiaAnteriorTest {
 
     @Mock IDiaRepository repository;
     @Mock IDiaValidation validation;
+    @Mock IResumoDiaRepository resumoRepository;
 
     DiaService service;
 
     @BeforeEach
     void preparar() {
-        service = new DiaService(repository, new DiaMapper(), validation, RELOGIO);
+        service = new DiaService(repository, new DiaMapper(), validation, new FechamentoValidation(),
+                resumoRepository, RELOGIO);
     }
 
     @Test

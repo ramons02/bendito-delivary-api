@@ -2,6 +2,7 @@ package br.com.beneditofogao.business.dia;
 
 import br.com.beneditofogao.core.AbstractIntegrationTest;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,13 +71,13 @@ abstract class DiaIntegrationTestBase extends AbstractIntegrationTest {
                 """, Long.class, diaId, valor, categoria, origemRecurso);
     }
 
+    /** Encerra pela conferência e confirmação da HU-008 (FechamentoTesteApoio). */
     protected ResponseEntity<EncerramentoDiaDTO> encerrar(String diaId) {
-        return restTemplate.postForEntity(url(ENCERRAR), corpoComDiaId(diaId),
-                EncerramentoDiaDTO.class);
+        return FechamentoTesteApoio.encerrar(restTemplate, this::url, diaId, EncerramentoDiaDTO.class);
     }
 
     protected ResponseEntity<Map> encerrarComErro(String diaId) {
-        return restTemplate.postForEntity(url(ENCERRAR), corpoComDiaId(diaId), Map.class);
+        return FechamentoTesteApoio.encerrar(restTemplate, this::url, diaId, Map.class);
     }
 
     protected ResponseEntity<Map> encerrarSemCorpo() {
@@ -153,13 +154,48 @@ abstract class DiaIntegrationTestBase extends AbstractIntegrationTest {
                 url("/api/v1/dias/" + diaId + "/lancamentos/" + lancamentoId + "/estorno"), null, Map.class);
     }
 
-    protected static Long idDe(ResponseEntity<Map> resposta) {
-        return ((Number) resposta.getBody().get("id")).longValue();
+    /** Conferência do caixa (HU-008) com o corpo informado, sem nulos no JSON. */
+    protected ResponseEntity<Map> conferir(Map<String, String> corpo) {
+        return restTemplate.postForEntity(url(FechamentoTesteApoio.CONFERIR),
+                FechamentoTesteApoio.json(corpo), Map.class);
     }
 
-    private HttpEntity<Map<String, String>> corpoComDiaId(String diaId) {
-        HttpHeaders cabecalhos = new HttpHeaders();
-        cabecalhos.setContentType(MediaType.APPLICATION_JSON);
-        return new HttpEntity<>(Map.of("diaId", diaId), cabecalhos);
+    /** Encerramento com o corpo informado, sem passar pela conferência. */
+    protected ResponseEntity<Map> encerrarCom(Map<String, String> corpo) {
+        return restTemplate.postForEntity(url(ENCERRAR), FechamentoTesteApoio.json(corpo), Map.class);
+    }
+
+    /** Monta o corpo a partir de pares chave e valor, deixando fora os nulos. */
+    protected static Map<String, String> corpo(String... paresChaveValor) {
+        Map<String, String> mapa = new HashMap<>();
+        for (int i = 0; i < paresChaveValor.length; i += 2) {
+            mapa.put(paresChaveValor[i], paresChaveValor[i + 1]);
+        }
+        return mapa;
+    }
+
+    /** Os quatro valores de conferência gravados no dia, como texto, na ordem troco, esperado, contado, diferença. */
+    protected List<String> valoresConferenciaDoDia(Long id) {
+        return jdbc.queryForObject("""
+                SELECT troco_inicial::text, valor_esperado::text, valor_contado::text, diferenca::text
+                FROM dia WHERE id = ?
+                """, (rs, n) -> java.util.Arrays.asList(rs.getString(1), rs.getString(2),
+                rs.getString(3), rs.getString(4)), id);
+    }
+
+    /**
+     * Dia do exemplo da HU-006 com dinheiro em gaveta de 55.00: venda em dinheiro de
+     * 100.00, venda por PIX de 30.00 e saída da gaveta de 45.00.
+     */
+    protected DiaDTO diaDoExemplo() {
+        DiaDTO dia = criarDiaAtual();
+        registrarVenda(dia.getId(), "100.00", "DINHEIRO");
+        registrarVenda(dia.getId(), "30.00", "PIX");
+        registrarSaida(dia.getId(), "45.00", "COMPRA_INSUMOS", "GAVETA");
+        return dia;
+    }
+
+    protected static Long idDe(ResponseEntity<Map> resposta) {
+        return ((Number) resposta.getBody().get("id")).longValue();
     }
 }

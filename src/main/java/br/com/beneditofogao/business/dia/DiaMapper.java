@@ -37,6 +37,26 @@ public class DiaMapper implements IGenericMapper<DiaModel, DiaDTO> {
         return dto;
     }
 
+    /**
+     * Acrescenta ao DTO os valores da conferência gravados no dia, com a situação
+     * derivada da diferença. Usado só no dia encerrado da resposta do encerramento;
+     * campos nulos ficam fora da resposta.
+     */
+    public DiaDTO comConferencia(DiaDTO dto, DiaModel entity) {
+        dto.setTrocoInicial(valorOuNulo(entity.getTrocoInicial()));
+        dto.setValorEsperado(valorOuNulo(entity.getValorEsperado()));
+        dto.setValorContado(valorOuNulo(entity.getValorContado()));
+        dto.setDiferenca(valorOuNulo(entity.getDiferenca()));
+        dto.setSituacao(entity.getDiferenca() == null
+                ? null
+                : FechamentoCalculo.situacao(entity.getDiferenca()).name());
+        return dto;
+    }
+
+    private String valorOuNulo(BigDecimal valor) {
+        return valor == null ? null : valor(valor);
+    }
+
     private String valor(BigDecimal valor) {
         return valor.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }

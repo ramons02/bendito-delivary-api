@@ -36,6 +36,10 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * Recusas do estorno na ordem do contrato: dia não encontrado (`404`), dia encerrado (`422`), `Movimentação não encontrada.` (`404`) para identificador inválido, inexistente ou de outro dia, e `Esta movimentação já foi estornada.` (`422`).
 * O resumo do dia, a leitura do dia atual e o histórico deixam de somar as movimentações estornadas. A quantidade de lançamentos continua contando todas, e o dia só com movimentações estornadas pode ser encerrado.
 * Migration V7 com o índice de `lancamento` por `dia_id`, criado só se ainda não existir.
+* Fechamento do caixa com conferência cega na rota de leitura `POST /api/v1/dias/atual/conferir`: recebe o dia, o valor contado e o troco que estava na gaveta (opcional, zero quando em branco) e devolve o valor esperado (dinheiro em gaveta mais o troco), a diferença e a situação `SOBRA`, `FALTA` ou `EXATO`, sem gravar nada. O esperado só sai junto com o valor contado.
+* O corpo de `POST /api/v1/dias/atual/encerrar` passa a exigir `valorContado` e `valorEsperado`, com `trocoInicial` opcional. O servidor recalcula o esperado depois de travar o dia e recusa com `Os lançamentos do dia mudaram depois da conferência. Confira o caixa de novo.` se ele mudou; se não mudou, grava no dia encerrado o troco, o esperado, o contado e a diferença, e devolve os quatro e a situação em `diaEncerrado`.
+* Oito mensagens fixas novas do fechamento, conferidas por teste, com os campos validados na ordem `diaId`, `valorContado`, `trocoInicial` e `valorEsperado`, antes da existência do dia. Teto de `999999.99` para o contado e o troco.
+* Migration V9 com `troco_inicial`, `valor_esperado`, `valor_contado` e `diferenca` no dia, nulos no dia em andamento, e restrições de faixa e de coerência da diferença no banco.
 
 ### Mudou
 * As condições de soma de entradas, despesas e sangrias ficam em um único lugar, usado pela leitura do dia atual, pelo histórico e pelo resumo do dia.

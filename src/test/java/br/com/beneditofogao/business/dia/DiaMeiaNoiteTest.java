@@ -43,7 +43,8 @@ class DiaMeiaNoiteTest {
         // 03:05 UTC de 3 de dezembro equivale a 00:05 em São Paulo.
         Clock depoisDaMeiaNoite =
                 Clock.fixed(Instant.parse("2026-12-03T03:05:00Z"), FUSO);
-        DiaService service = new DiaService(repository, new DiaMapper(), validation, depoisDaMeiaNoite);
+        DiaService service = new DiaService(repository, new DiaMapper(), validation, new FechamentoValidation(),
+                null, depoisDaMeiaNoite);
 
         DiaDTO dto = service.buscarAtual();
 
