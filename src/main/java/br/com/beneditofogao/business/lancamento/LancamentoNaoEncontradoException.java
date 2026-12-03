@@ -8,6 +8,8 @@ import br.com.beneditofogao.core.exceptions.EntidadeNaoEncontradaException;
  */
 public class LancamentoNaoEncontradoException extends EntidadeNaoEncontradaException {
 
+    private static final long serialVersionUID = 1L;
+
     public LancamentoNaoEncontradoException() {
         super("Lançamento", 0L);
     }

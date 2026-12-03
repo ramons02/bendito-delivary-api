@@ -15,7 +15,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(NegocioException.class)
     public ResponseEntity<ApiResponse<Void>> handleNegocio(NegocioException e) {
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
             .body(ApiResponse.erro(e.getMessage()));
     }
 
@@ -27,7 +27,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException e) {
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
             .body(ApiResponse.erro(e.getMessage()));
     }
 
@@ -39,7 +39,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RuleValidationException.class)
     public ResponseEntity<ErrorResponse> handleRuleValidation(RuleValidationException e) {
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
             .body(new ErrorResponse(e.getMessage(), Severity.WARNING, 422));
     }
 

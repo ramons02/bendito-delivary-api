@@ -103,6 +103,8 @@
                     <compilerArgs>
                         <arg>-Xlint:all,-processing</arg>
                     </compilerArgs>
+                    <!-- O código de produção não compila com aviso. -->
+                    <failOnWarning>true</failOnWarning>
                     <annotationProcessorPaths>
                         <path>
                             <groupId>org.projectlombok</groupId>
@@ -110,6 +112,18 @@
                         </path>
                     </annotationProcessorPaths>
                 </configuration>
+                <executions>
+                    <!-- Nos testes, Map cru ao ler o JSON das respostas é aceito; os demais avisos valem. -->
+                    <execution>
+                        <id>default-testCompile</id>
+                        <configuration>
+                            <failOnWarning>false</failOnWarning>
+                            <compilerArgs combine.self="override">
+                                <arg>-Xlint:all,-processing,-rawtypes,-unchecked</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

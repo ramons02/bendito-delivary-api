@@ -13,7 +13,6 @@ public abstract class BaseModel {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "data_hora_criacao")
     private Date dataHoraCriacao;
 
