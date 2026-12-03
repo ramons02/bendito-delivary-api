@@ -46,6 +46,10 @@ public class DiaRepositoryImpl extends AbstractRepository<DiaModel> implements I
             OffsetDateTime encerrado = rs.getObject("encerrado_em", OffsetDateTime.class);
             m.setEncerradoEm(encerrado == null ? null : encerrado.atZoneSameInstant(fuso).toOffsetDateTime());
             m.setAtivo(rs.getBoolean("ativo"));
+            m.setTrocoInicial(rs.getBigDecimal("troco_inicial"));
+            m.setValorEsperado(rs.getBigDecimal("valor_esperado"));
+            m.setValorContado(rs.getBigDecimal("valor_contado"));
+            m.setDiferenca(rs.getBigDecimal("diferenca"));
             Timestamp criacao = rs.getTimestamp("data_hora_criacao");
             if (criacao != null) {
                 m.setDataHoraCriacao(new java.util.Date(criacao.getTime()));
@@ -73,9 +77,11 @@ public class DiaRepositoryImpl extends AbstractRepository<DiaModel> implements I
 
     @Override
     public void encerrar(DiaModel dia) {
-        jdbc.update("UPDATE dia SET estado = 'ENCERRADO', encerrado_em = ?"
+        jdbc.update("UPDATE dia SET estado = 'ENCERRADO', encerrado_em = ?,"
+                        + " troco_inicial = ?, valor_esperado = ?, valor_contado = ?, diferenca = ?"
                         + " WHERE id = ? AND estado = 'EM_ANDAMENTO'",
-                dia.getEncerradoEm(), dia.getId());
+                dia.getEncerradoEm(), dia.getTrocoInicial(), dia.getValorEsperado(),
+                dia.getValorContado(), dia.getDiferenca(), dia.getId());
     }
 
     @Override

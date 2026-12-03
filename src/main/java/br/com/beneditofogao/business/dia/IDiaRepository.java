@@ -10,6 +10,10 @@ public interface IDiaRepository extends IGenericRepository<DiaModel> {
 
     Optional<DiaModel> buscarEmAndamentoParaAtualizacao();
 
+    /**
+     * Encerra o dia em andamento e grava, no mesmo UPDATE, o momento do encerramento
+     * e os quatro valores da conferência (HU-008).
+     */
     void encerrar(DiaModel dia);
 
     DiaModel inserirNovoDia(DiaModel dia);

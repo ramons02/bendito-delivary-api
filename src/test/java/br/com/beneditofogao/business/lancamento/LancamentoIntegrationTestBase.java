@@ -3,6 +3,7 @@ package br.com.beneditofogao.business.lancamento;
 import br.com.beneditofogao.business.dia.DiaDTO;
 import br.com.beneditofogao.business.dia.DiasEncerradosDTO;
 import br.com.beneditofogao.business.dia.EncerramentoDiaDTO;
+import br.com.beneditofogao.business.dia.FechamentoTesteApoio;
 import br.com.beneditofogao.core.AbstractIntegrationTest;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -57,7 +58,8 @@ abstract class LancamentoIntegrationTestBase extends AbstractIntegrationTest {
     }
 
     protected ResponseEntity<EncerramentoDiaDTO> encerrar(Long diaId) {
-        return restTemplate.postForEntity(url(ENCERRAR), Map.of("diaId", diaId.toString()),
+        // Conferência e confirmação da HU-008, com o corpo completo do encerramento.
+        return FechamentoTesteApoio.encerrar(restTemplate, this::url, diaId.toString(),
                 EncerramentoDiaDTO.class);
     }
 

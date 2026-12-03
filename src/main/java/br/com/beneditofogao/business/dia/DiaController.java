@@ -12,9 +12,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/dias")
 public class DiaController {
 
-    public record EncerrarDiaRequest(String diaId) {
-    }
-
     private final IDiaService service;
     private final IResumoDiaService resumoService;
 
@@ -28,10 +25,17 @@ public class DiaController {
         return ResponseEntity.ok(service.buscarAtual());
     }
 
+    /** Somente leitura: calcula o esperado e a diferença sem gravar nada. */
+    @PostMapping("/atual/conferir")
+    public ResponseEntity<ConferenciaDTO> conferir(
+            @RequestBody(required = false) FechamentoEntradaDTO entrada) {
+        return ResponseEntity.ok(service.conferirCaixa(entrada));
+    }
+
     @PostMapping("/atual/encerrar")
     public ResponseEntity<EncerramentoDiaDTO> encerrar(
-            @RequestBody(required = false) EncerrarDiaRequest request) {
-        return ResponseEntity.ok(service.encerrarDia(request == null ? null : request.diaId()));
+            @RequestBody(required = false) FechamentoEntradaDTO entrada) {
+        return ResponseEntity.ok(service.encerrarDia(entrada));
     }
 
     @GetMapping("/encerrados")
