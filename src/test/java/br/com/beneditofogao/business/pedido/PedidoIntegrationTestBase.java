@@ -6,6 +6,7 @@ import br.com.beneditofogao.business.dia.DiaDTO;
 import br.com.beneditofogao.business.dia.EncerramentoDiaDTO;
 import br.com.beneditofogao.business.dia.FechamentoTesteApoio;
 import br.com.beneditofogao.core.AbstractIntegrationTest;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -124,6 +125,33 @@ abstract class PedidoIntegrationTestBase extends AbstractIntegrationTest {
 
     protected ResponseEntity<Map> chamar(HttpMethod metodo, Object diaId, Object corpo) {
         return restTemplate.exchange(url(pedidos(diaId)), metodo, json(corpo), Map.class);
+    }
+
+    protected ResponseEntity<Map> listar(Object diaId) {
+        return restTemplate.getForEntity(url(pedidos(diaId)), Map.class);
+    }
+
+    protected static String cancelamento(Object diaId, Object pedidoId) {
+        return pedidos(diaId) + "/" + pedidoId + "/cancelamento";
+    }
+
+    protected ResponseEntity<Map> cancelar(Object diaId, Object pedidoId) {
+        return restTemplate.postForEntity(url(cancelamento(diaId, pedidoId)), null, Map.class);
+    }
+
+    protected ResponseEntity<Map> estornarVenda(Object diaId, Object lancamentoId) {
+        return restTemplate.postForEntity(
+                url("/api/v1/dias/" + diaId + "/lancamentos/" + lancamentoId + "/estorno"), null, Map.class);
+    }
+
+    protected OffsetDateTime estornadoEm(Long lancamentoId) {
+        return jdbc.queryForObject("SELECT estornado_em FROM lancamento WHERE id = ?", OffsetDateTime.class,
+                lancamentoId);
+    }
+
+    @SuppressWarnings("unchecked")
+    protected static List<Map<String, Object>> itensDaLista(ResponseEntity<Map> lista) {
+        return (List<Map<String, Object>>) lista.getBody().get("itens");
     }
 
     protected static HttpEntity<Object> json(Object corpo) {

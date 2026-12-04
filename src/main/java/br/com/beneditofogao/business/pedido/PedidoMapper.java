@@ -1,11 +1,15 @@
 package br.com.beneditofogao.business.pedido;
 
+import br.com.beneditofogao.business.dia.DiaModel;
 import br.com.beneditofogao.business.lancamento.LancamentoDTO;
 import br.com.beneditofogao.business.lancamento.LancamentoModel;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -52,6 +56,24 @@ public class PedidoMapper {
         dados.setEstornado(venda.getEstornadoEm() != null);
         dados.setEstornadoEm(dataHora(venda.getEstornadoEm()));
         return toDto(pedido, dados);
+    }
+
+    /**
+     * Lista do dia: cada pedido recebe os itens dele, na ordem da posição, e a situação
+     * da venda ligada lida pela junção, pela mesma regra da leitura de um pedido.
+     */
+    public PedidosDiaDTO toDto(DiaModel dia, List<IPedidoRepository.PedidoComVenda> pedidos,
+                               List<ItemPedidoModel> itens) {
+        Map<Long, List<ItemPedidoModel>> itensPorPedido = itens.stream()
+                .collect(Collectors.groupingBy(ItemPedidoModel::getPedidoId));
+        List<PedidoDTO> lista = pedidos.stream()
+                .map(linha -> {
+                    PedidoModel pedido = linha.pedido();
+                    pedido.setItens(itensPorPedido.getOrDefault(pedido.getId(), List.of()));
+                    return toDto(pedido, linha.venda());
+                })
+                .toList();
+        return new PedidosDiaDTO(dia.getId(), dia.getEstado() == null ? null : dia.getEstado().name(), lista);
     }
 
     public ItemPedidoDTO toDto(ItemPedidoModel item) {

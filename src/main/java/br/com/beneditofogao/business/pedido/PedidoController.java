@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Registro e leitura do pedido do dia. Não há alteração nem exclusão de pedido por
- * estas rotas: o caminho de um pedido só aceita a leitura.
+ * Registro, lista, leitura e cancelamento dos pedidos do dia. Não há alteração nem
+ * exclusão de pedido por estas rotas: o cancelamento é o estorno da venda ligada.
  */
 @RestController
 @RequestMapping("/api/v1/dias/{diaId}/pedidos")
@@ -30,8 +30,19 @@ public class PedidoController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.registrar(diaId, entrada));
     }
 
+    @GetMapping
+    public ResponseEntity<PedidosDiaDTO> listar(@PathVariable String diaId) {
+        return ResponseEntity.ok(service.listar(diaId));
+    }
+
     @GetMapping("/{pedidoId}")
     public ResponseEntity<PedidoDTO> buscar(@PathVariable String diaId, @PathVariable String pedidoId) {
         return ResponseEntity.ok(service.buscar(diaId, pedidoId));
+    }
+
+    /** Sem corpo: um corpo enviado é ignorado. */
+    @PostMapping("/{pedidoId}/cancelamento")
+    public ResponseEntity<PedidoDTO> cancelar(@PathVariable String diaId, @PathVariable String pedidoId) {
+        return ResponseEntity.ok(service.cancelar(diaId, pedidoId));
     }
 }

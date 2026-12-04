@@ -146,7 +146,10 @@ class PedidoRecusasIT extends PedidoIntegrationTestBase {
     @Test
     void outrosMetodosNaRotaRespondemErroSemGravar() {
         preparar();
-        for (HttpMethod metodo : List.of(HttpMethod.GET, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE)) {
+        ResponseEntity<Map> lista = chamar(HttpMethod.GET, dia, pedidoDoContrato());
+        assertEquals(200, lista.getStatusCode().value(), "GET lista os pedidos do dia");
+        assertEquals(List.of(), lista.getBody().get("itens"));
+        for (HttpMethod metodo : List.of(HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE)) {
             ResponseEntity<Map> resposta = chamar(metodo, dia, pedidoDoContrato());
             assertFalse(resposta.getStatusCode().is2xxSuccessful(), metodo.name());
             assertEquals(405, resposta.getStatusCode().value(), metodo.name());

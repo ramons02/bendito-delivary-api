@@ -26,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Cenário 11 do guia rápido: todas as rotas da tabela do plano da HU-013 (specs 001 a
- * 011), as do cardápio (spec 014) e as do pedido (specs 015 e 016) recusam com {@code 401} sem sessão válida, antes de qualquer
+ * 011), as do cardápio (spec 014) e as do pedido (specs 015, 016 e 017) recusam com {@code 401} sem sessão válida, antes de qualquer
  * outra verificação e sem ler nem gravar nada. Rota nova de outra spec acrescenta a
  * linha em {@link #rotas()}.
  */
@@ -75,7 +75,9 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
                 new Rota(HttpMethod.PATCH, "/api/v1/itens-cardapio/{item}/inativar", null),
                 new Rota(HttpMethod.PATCH, "/api/v1/itens-cardapio/{item}/reativar", null),
                 new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/pedidos", pedido),
-                new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/pedidos/{pedido}", null));
+                new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/pedidos/{pedido}", null),
+                new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/pedidos", null),
+                new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/pedidos/{pedido}/cancelamento", null));
     }
 
     private Long dia;
@@ -276,6 +278,31 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
         assertEquals(404, chamar(restTemplate, diaInvalido, null).getStatusCode().value());
         assertEquals(404, chamar(restTemplate, pedidoInvalido, null).getStatusCode().value());
         assertEquals(404, chamar(restTemplate, pedidoInexistente, null).getStatusCode().value());
+        assertEquals(antes, fotografia());
+    }
+
+    @Test
+    void listaECancelamentoSemSessaoRecebem401AntesDoDiaEDoPedido() {
+        Rota listaDiaInvalido = new Rota(HttpMethod.GET, "/api/v1/dias/abc/pedidos", null);
+        Rota listaDiaInexistente = new Rota(HttpMethod.GET, "/api/v1/dias/999999999/pedidos", null);
+        Rota cancelarDiaInvalido = new Rota(HttpMethod.POST, "/api/v1/dias/abc/pedidos/{pedido}/cancelamento", null);
+        Rota cancelarPedidoInvalido = new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/pedidos/abc/cancelamento", null);
+        Rota cancelarPedidoInexistente =
+                new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/pedidos/999999999/cancelamento", null);
+        Rota cancelar = new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/pedidos/{pedido}/cancelamento", null);
+        List<Map<String, Object>> antes = fotografia();
+
+        for (Rota rota : List.of(listaDiaInvalido, listaDiaInexistente, cancelarDiaInvalido, cancelarPedidoInvalido,
+                cancelarPedidoInexistente, cancelar)) {
+            assertEquals(401, chamar(restTemplateSemSessao(), rota, null).getStatusCode().value(), rota.toString());
+        }
+        assertEquals(antes, fotografia());
+
+        assertEquals(404, chamar(restTemplate, listaDiaInvalido, null).getStatusCode().value());
+        assertEquals(404, chamar(restTemplate, listaDiaInexistente, null).getStatusCode().value());
+        assertEquals(404, chamar(restTemplate, cancelarDiaInvalido, null).getStatusCode().value());
+        assertEquals(404, chamar(restTemplate, cancelarPedidoInvalido, null).getStatusCode().value());
+        assertEquals(404, chamar(restTemplate, cancelarPedidoInexistente, null).getStatusCode().value());
         assertEquals(antes, fotografia());
     }
 
