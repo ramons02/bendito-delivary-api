@@ -26,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Cenário 11 do guia rápido: todas as rotas da tabela do plano da HU-013 (specs 001 a
- * 011 e o cardápio atual) recusam com {@code 401} sem sessão válida, antes de qualquer
+ * 011) e as do cardápio (spec 014) recusam com {@code 401} sem sessão válida, antes de qualquer
  * outra verificação e sem ler nem gravar nada. Rota nova de outra spec acrescenta a
  * linha em {@link #rotas()}.
  */
@@ -62,11 +62,10 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
                 new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/detalhe", null),
                 new Rota(HttpMethod.GET, "/api/v1/dias/encerrados/exportacao", null),
                 new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/exportacao", null),
-                new Rota(HttpMethod.GET, "/api/itens-cardapio", null),
-                new Rota(HttpMethod.POST, "/api/itens-cardapio", item),
-                new Rota(HttpMethod.GET, "/api/itens-cardapio/{item}", null),
-                new Rota(HttpMethod.PUT, "/api/itens-cardapio/{item}", item),
-                new Rota(HttpMethod.PATCH, "/api/itens-cardapio/{item}/toggle-status", null));
+                new Rota(HttpMethod.GET, "/api/v1/itens-cardapio", null),
+                new Rota(HttpMethod.GET, "/api/v1/itens-cardapio?inativos=true", null),
+                new Rota(HttpMethod.GET, "/api/v1/itens-cardapio/{item}", null),
+                new Rota(HttpMethod.POST, "/api/v1/itens-cardapio", item));
     }
 
     private Long dia;
@@ -183,6 +182,25 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
 
         assertEquals(401, chamar(restTemplateSemSessao(), resumo, null).getStatusCode().value());
         assertEquals(404, chamar(restTemplate, resumo, null).getStatusCode().value());
+    }
+
+    @Test
+    void cardapioSemSessaoRecebe401AntesDoCorpoDoParametroEDoId() {
+        Rota cadastro = new Rota(HttpMethod.POST, "/api/v1/itens-cardapio", null);
+        Rota relacao = new Rota(HttpMethod.GET, "/api/v1/itens-cardapio?inativos=talvez", null);
+        Rota consulta = new Rota(HttpMethod.GET, "/api/v1/itens-cardapio/abc", null);
+        List<Map<String, Object>> antes = fotografia();
+
+        assertEquals(401, chamar(restTemplateSemSessao(), cadastro, "{\"nome\":\"\",\"preco\":\"abc\"}")
+                .getStatusCode().value());
+        assertEquals(401, chamar(restTemplateSemSessao(), relacao, null).getStatusCode().value());
+        assertEquals(401, chamar(restTemplateSemSessao(), consulta, null).getStatusCode().value());
+        assertEquals(antes, fotografia());
+
+        assertEquals(400, chamar(restTemplate, cadastro, "{\"nome\":\"\",\"preco\":\"abc\"}")
+                .getStatusCode().value());
+        assertEquals(400, chamar(restTemplate, relacao, null).getStatusCode().value());
+        assertEquals(404, chamar(restTemplate, consulta, null).getStatusCode().value());
     }
 
     @Test

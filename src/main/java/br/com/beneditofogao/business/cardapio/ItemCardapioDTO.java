@@ -1,15 +1,15 @@
 package br.com.beneditofogao.business.cardapio;
 
 import br.com.beneditofogao.core.dtos.BaseDTO;
-import java.math.BigDecimal;
 
+/** Item na resposta: o preço vai em texto, com duas casas e ponto, como {@code 28.00}. */
 public class ItemCardapioDTO extends BaseDTO {
 
     private String nome;
-    private BigDecimal preco;
+    private String preco;
 
     public String getNome() { return nome; }
     public void setNome(String nome) { this.nome = nome; }
-    public BigDecimal getPreco() { return preco; }
-    public void setPreco(BigDecimal preco) { this.preco = preco; }
+    public String getPreco() { return preco; }
+    public void setPreco(String preco) { this.preco = preco; }
 }
