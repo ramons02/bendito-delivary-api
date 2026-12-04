@@ -49,6 +49,11 @@ public class SessaoController {
                             cookie(aberta.codigo(), aberta.sessao().segundosRestantes()).toString())
                     .body(aberta.sessao());
         }
+        if (resultado instanceof ResultadoEntrada.Bloqueada bloqueada) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, String.valueOf(bloqueada.segundosRestantesBloqueio()))
+                    .body(ApiResponse.erro(MensagensSessao.LOGIN_BLOQUEADO));
+        }
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(ApiResponse.erro(MensagensSessao.CREDENCIAIS_INVALIDAS));
     }
