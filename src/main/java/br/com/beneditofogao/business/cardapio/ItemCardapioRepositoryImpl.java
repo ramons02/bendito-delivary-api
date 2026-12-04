@@ -57,6 +57,18 @@ public class ItemCardapioRepositoryImpl extends AbstractRepository<ItemCardapioM
     }
 
     @Override
+    public boolean existeNomeIgual(String nome, Long idIgnorado) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM item_cardapio
+                     WHERE lower(nome) = lower(?)
+                       AND (CAST(? AS BIGINT) IS NULL OR id <> ?)
+                )
+                """, Boolean.class, nome, idIgnorado, idIgnorado));
+    }
+
+    /** Grava só o nome e o preço: a situação do item não muda na alteração. */
+    @Override
     public void atualizar(ItemCardapioModel item) {
         jdbc.update("UPDATE item_cardapio SET nome = ?, preco = ? WHERE id = ?",
                 item.getNome(), item.getPreco(), item.getId());

@@ -27,14 +27,14 @@ class CorsConfigIT extends AbstractIntegrationTest {
 
     @Test
     void origemAutorizadaRecebeOCabecalhoDeLiberacao() {
-        var resp = restTemplate.exchange(url("/api/itens-cardapio"), HttpMethod.OPTIONS,
+        var resp = restTemplate.exchange(url("/api/v1/itens-cardapio"), HttpMethod.OPTIONS,
                 new HttpEntity<>(comOrigem("http://localhost:5173")), String.class);
         assertEquals("http://localhost:5173", resp.getHeaders().getFirst(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
     }
 
     @Test
     void origemNaoAutorizadaNaoRecebeLiberacao() {
-        var resp = restTemplate.exchange(url("/api/itens-cardapio"), HttpMethod.OPTIONS,
+        var resp = restTemplate.exchange(url("/api/v1/itens-cardapio"), HttpMethod.OPTIONS,
                 new HttpEntity<>(comOrigem("http://outro-site.com")), String.class);
         assertNull(resp.getHeaders().getFirst(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
     }

@@ -1,49 +1,43 @@
 package br.com.beneditofogao.business.cardapio;
 
-import br.com.beneditofogao.core.controllers.GenericController;
-import br.com.beneditofogao.core.services.GenericService;
-import java.math.BigDecimal;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Cardápio de itens. Não herda do GenericController: o identificador e o parâmetro
+ * {@code inativos} chegam como texto, e a troca de situação que inverte o estado não é
+ * exposta. Não há rota de exclusão.
+ */
 @RestController
-@RequestMapping("/api/itens-cardapio")
-public class ItemCardapioController extends GenericController<ItemCardapioDTO> {
+@RequestMapping("/api/v1/itens-cardapio")
+public class ItemCardapioController {
 
-    public record ItemCardapioRequest(String nome, BigDecimal preco) {
-    }
+    private final IItemCardapioService service;
 
-    private final ItemCardapioService service;
-
-    public ItemCardapioController(ItemCardapioService service) {
+    public ItemCardapioController(IItemCardapioService service) {
         this.service = service;
     }
 
-    @Override
-    protected GenericService<?, ItemCardapioDTO, ?> getService() {
-        return service;
+    @GetMapping
+    public ResponseEntity<List<ItemCardapioDTO>> listar(@RequestParam(required = false) String inativos) {
+        return ResponseEntity.ok(service.listar(inativos));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ItemCardapioDTO> buscar(@PathVariable String id) {
+        return ResponseEntity.ok(service.buscar(id));
     }
 
     @PostMapping
-    public ResponseEntity<ItemCardapioDTO> criar(@RequestBody ItemCardapioRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.salvar(paraModel(request)));
-    }
-
-    @PutMapping("/{id}")
-    public ResponseEntity<ItemCardapioDTO> atualizar(@PathVariable Long id, @RequestBody ItemCardapioRequest request) {
-        return ResponseEntity.ok(service.atualizar(id, paraModel(request)));
-    }
-
-    private ItemCardapioModel paraModel(ItemCardapioRequest request) {
-        ItemCardapioModel model = new ItemCardapioModel();
-        model.setNome(request.nome());
-        model.setPreco(request.preco());
-        return model;
+    public ResponseEntity<ItemCardapioDTO> criar(@RequestBody(required = false) ItemCardapioEntrada entrada) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.criar(entrada));
     }
 }
