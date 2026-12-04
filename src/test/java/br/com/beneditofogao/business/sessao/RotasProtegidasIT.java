@@ -26,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Cenário 11 do guia rápido: todas as rotas da tabela do plano da HU-013 (specs 001 a
- * 011) e as do cardápio (spec 014) recusam com {@code 401} sem sessão válida, antes de qualquer
+ * 011), as do cardápio (spec 014) e a do pedido (spec 015) recusam com {@code 401} sem sessão válida, antes de qualquer
  * outra verificação e sem ler nem gravar nada. Rota nova de outra spec acrescenta a
  * linha em {@link #rotas()}.
  */
@@ -48,6 +48,8 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
                 + "\"formaPagamento\":\"PIX\"}";
         String fechamento = "{\"diaId\":\"{dia}\",\"valorContado\":\"0\",\"valorEsperado\":\"0.00\"}";
         String item = "{\"nome\":\"Marmita protegida\",\"preco\":\"20.00\"}";
+        String pedido = "{\"cliente\":\"Maria\",\"canal\":\"IFOOD\",\"formaPagamento\":\"PIX\","
+                + "\"total\":\"25.00\",\"itens\":[{\"itemCardapioId\":\"{item}\",\"quantidade\":1}]}";
         return Stream.of(
                 new Rota(HttpMethod.GET, "/api/v1/dias/atual", null),
                 new Rota(HttpMethod.POST, "/api/v1/dias/atual/encerrar", fechamento),
@@ -68,7 +70,8 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
                 new Rota(HttpMethod.POST, "/api/v1/itens-cardapio", item),
                 new Rota(HttpMethod.PUT, "/api/v1/itens-cardapio/{item}", item),
                 new Rota(HttpMethod.PATCH, "/api/v1/itens-cardapio/{item}/inativar", null),
-                new Rota(HttpMethod.PATCH, "/api/v1/itens-cardapio/{item}/reativar", null));
+                new Rota(HttpMethod.PATCH, "/api/v1/itens-cardapio/{item}/reativar", null),
+                new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/pedidos", pedido));
     }
 
     private Long dia;
@@ -98,6 +101,8 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
 
     @AfterEach
     void limpar() {
+        jdbc.execute("DELETE FROM item_pedido");
+        jdbc.execute("DELETE FROM pedido");
         jdbc.execute("DELETE FROM lancamento");
         jdbc.execute("DELETE FROM dia");
         jdbc.execute("DELETE FROM item_cardapio");
@@ -108,16 +113,20 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
                 .replace("{lancamento}", lancamento.toString()).replace("{item}", item.toString());
         HttpHeaders cabecalhos = new HttpHeaders();
         cabecalhos.setContentType(MediaType.APPLICATION_JSON);
-        String enviado = corpo == null ? null : corpo.replace("{dia}", dia.toString());
+        String enviado = corpo == null
+                ? null
+                : corpo.replace("{dia}", dia.toString()).replace("{item}", item.toString());
         return cliente.exchange(url(caminho), rota.metodo(), new HttpEntity<>(enviado, cabecalhos), String.class);
     }
 
-    /** Fotografia completa das tabelas do caixa e do cardápio, para provar que nada foi gravado. */
+    /** Fotografia completa das tabelas do caixa, do cardápio e dos pedidos, para provar que nada foi gravado. */
     private List<Map<String, Object>> fotografia() {
         List<Map<String, Object>> linhas = new ArrayList<>();
         linhas.addAll(jdbc.queryForList("SELECT * FROM dia ORDER BY id"));
         linhas.addAll(jdbc.queryForList("SELECT * FROM lancamento ORDER BY id"));
         linhas.addAll(jdbc.queryForList("SELECT * FROM item_cardapio ORDER BY id"));
+        linhas.addAll(jdbc.queryForList("SELECT * FROM pedido ORDER BY id"));
+        linhas.addAll(jdbc.queryForList("SELECT * FROM item_pedido ORDER BY id"));
         return linhas;
     }
 
@@ -140,6 +149,7 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
         long contagemDias = contar("dia");
         long contagemLancamentos = contar("lancamento");
         long contagemItens = contar("item_cardapio");
+        long contagemPedidos = contar("pedido");
         List<Map<String, Object>> antes = fotografia();
 
         clientesSemSessaoValida().forEach((caso, cliente) -> {
@@ -154,6 +164,7 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
         assertEquals(contagemDias, contar("dia"));
         assertEquals(contagemLancamentos, contar("lancamento"));
         assertEquals(contagemItens, contar("item_cardapio"));
+        assertEquals(contagemPedidos, contar("pedido"));
         assertEquals(antes, fotografia());
     }
 
@@ -217,6 +228,25 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
         assertEquals(400, chamar(restTemplate, alteracao, "{\"nome\":\"\"}").getStatusCode().value());
         assertEquals(404, chamar(restTemplate, alteracao, "{\"nome\":\"Item\",\"preco\":\"1.00\"}")
                 .getStatusCode().value());
+    }
+
+    @Test
+    void pedidoSemSessaoRecebe401AntesDoCorpoEDoDia() {
+        Rota pedido = new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/pedidos", null);
+        Rota diaInvalido = new Rota(HttpMethod.POST, "/api/v1/dias/abc/pedidos", null);
+        String valido = "{\"cliente\":\"Maria\",\"canal\":\"IFOOD\",\"formaPagamento\":\"PIX\","
+                + "\"total\":\"25.00\",\"itens\":[{\"itemCardapioId\":\"{item}\",\"quantidade\":1}]}";
+        List<Map<String, Object>> antes = fotografia();
+
+        assertEquals(401, chamar(restTemplateSemSessao(), pedido, "{}").getStatusCode().value());
+        assertEquals(401, chamar(restTemplateSemSessao(), pedido, "{isto não é json").getStatusCode().value());
+        assertEquals(401, chamar(restTemplateSemSessao(), diaInvalido, valido).getStatusCode().value());
+        assertEquals(antes, fotografia());
+        assertEquals(0L, contar("pedido"));
+
+        assertEquals(400, chamar(restTemplate, pedido, "{}").getStatusCode().value());
+        assertEquals(404, chamar(restTemplate, diaInvalido, valido).getStatusCode().value());
+        assertEquals(antes, fotografia());
     }
 
     @Test

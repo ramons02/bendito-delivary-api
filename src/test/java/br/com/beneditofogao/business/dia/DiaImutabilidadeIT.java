@@ -27,8 +27,11 @@ class DiaImutabilidadeIT extends DiaIntegrationTestBase {
     void oRecursoDoDiaSoExpoeLeituraEEncerramento() {
         Map<RequestMappingInfo, ?> rotasDoDia = mapeamentos.getHandlerMethods().entrySet().stream()
                 .filter(entrada -> entrada.getKey().getPatternValues().stream()
+                        // Lançamentos e pedidos são recursos próprios dentro do dia, com
+                        // as regras de escrita deles; aqui conta só o recurso do dia.
                         .anyMatch(padrao -> padrao.startsWith("/api/v1/dias")
-                                && !padrao.contains("/lancamentos")))
+                                && !padrao.contains("/lancamentos")
+                                && !padrao.contains("/pedidos")))
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 
         Set<String> padroes = rotasDoDia.keySet().stream()

@@ -4,7 +4,6 @@ import br.com.beneditofogao.core.exceptions.FieldValidationException;
 import br.com.beneditofogao.core.validations.GenericValidation;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -12,9 +11,6 @@ public class LancamentoValidation extends GenericValidation<LancamentoDTO>
         implements ILancamentoValidation {
 
     static final int TAMANHO_MAXIMO_DESCRICAO = 80;
-    static final BigDecimal VALOR_MAXIMO = new BigDecimal("99999.99");
-
-    private static final Pattern VALOR_DECIMAL = Pattern.compile("-?\\d+(\\.\\d*)?");
 
     @Override
     public void validar(LancamentoDTO entrada) {
@@ -80,30 +76,16 @@ public class LancamentoValidation extends GenericValidation<LancamentoDTO>
     }
 
     private void validarValor(LancamentoDTO entrada, String mensagemTeto) {
-        BigDecimal valor = lerValor(entrada.getValor());
-        if (valor.scale() > 2) {
+        BigDecimal valor = ValorDecimalFormato.ler(entrada.getValor())
+                .orElseThrow(() -> campo("valor", MensagensLancamento.VALOR_INVALIDO));
+        if (!ValorDecimalFormato.casasDecimaisValidas(valor)) {
             throw campo("valor", MensagensLancamento.VALOR_CASAS_DECIMAIS);
         }
-        if (valor.compareTo(BigDecimal.ZERO) <= 0) {
+        if (!ValorDecimalFormato.maiorQueZero(valor)) {
             throw campo("valor", MensagensLancamento.VALOR_MAIOR_QUE_ZERO);
         }
-        if (valor.compareTo(VALOR_MAXIMO) > 0) {
+        if (!ValorDecimalFormato.dentroDoTeto(valor)) {
             throw campo("valor", mensagemTeto);
-        }
-    }
-
-    private BigDecimal lerValor(String valor) {
-        if (valor == null) {
-            throw campo("valor", MensagensLancamento.VALOR_INVALIDO);
-        }
-        String texto = valor.trim();
-        if (!VALOR_DECIMAL.matcher(texto).matches()) {
-            throw campo("valor", MensagensLancamento.VALOR_INVALIDO);
-        }
-        try {
-            return new BigDecimal(texto);
-        } catch (NumberFormatException e) {
-            throw campo("valor", MensagensLancamento.VALOR_INVALIDO);
         }
     }
 
@@ -144,19 +126,12 @@ public class LancamentoValidation extends GenericValidation<LancamentoDTO>
         if (ausente) {
             throw campo("valorRecebido", MensagensLancamento.VALOR_RECEBIDO_OBRIGATORIO);
         }
-        if (!VALOR_DECIMAL.matcher(texto).matches()) {
-            throw campo("valorRecebido", MensagensLancamento.VALOR_RECEBIDO_INVALIDO);
-        }
-        BigDecimal recebido;
-        try {
-            recebido = new BigDecimal(texto);
-        } catch (NumberFormatException e) {
-            throw campo("valorRecebido", MensagensLancamento.VALOR_RECEBIDO_INVALIDO);
-        }
-        if (recebido.scale() > 2) {
+        BigDecimal recebido = ValorDecimalFormato.ler(texto)
+                .orElseThrow(() -> campo("valorRecebido", MensagensLancamento.VALOR_RECEBIDO_INVALIDO));
+        if (!ValorDecimalFormato.casasDecimaisValidas(recebido)) {
             throw campo("valorRecebido", MensagensLancamento.VALOR_RECEBIDO_CASAS_DECIMAIS);
         }
-        if (recebido.compareTo(VALOR_MAXIMO) > 0) {
+        if (!ValorDecimalFormato.dentroDoTeto(recebido)) {
             throw campo("valorRecebido", MensagensLancamento.VALOR_RECEBIDO_ACIMA_DO_LIMITE);
         }
         if (recebido.compareTo(interpretarValor(entrada.getValor())) < 0) {
