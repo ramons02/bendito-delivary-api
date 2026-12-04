@@ -42,7 +42,7 @@ mvn verify      # testes unitários e de integração, com PostgreSQL em contain
 mvn spring-boot:run
 ```
 
-Para subir a API é preciso definir as variáveis `DB_URL`, `DB_USER`, `DB_PASSWORD` e `CORS_ORIGENS`. O fuso do restaurante vem de `APP_FUSO` e, se não for definido, vale `America/Sao_Paulo`. A lista completa, com `SERVER_PORT` e `TZ`, está em `variaveis.md` no repositório de infra. O banco precisa existir, e as tabelas são criadas pelas migrations ao subir.
+Para subir a API é preciso definir as variáveis `DB_URL`, `DB_USER`, `DB_PASSWORD`, `CORS_ORIGENS`, `ADMIN_USUARIO` e `ADMIN_SENHA_HASH`. A `ADMIN_SENHA_HASH` é secreta e guarda o resumo BCrypt da senha do administrador, nunca a senha; sem ela, ou com um resumo fora do formato, a API não inicia. No desenvolvimento local em `http`, `SESSAO_COOKIE_SEGURO=false` tira o `Secure` do cookie da sessão. O fuso do restaurante vem de `APP_FUSO` e, se não for definido, vale `America/Sao_Paulo`. A lista completa, com `SERVER_PORT` e `TZ`, está em `variaveis.md` no repositório de infra. O banco precisa existir, e as tabelas são criadas pelas migrations ao subir.
 
 ## Endpoints do cardápio
 
