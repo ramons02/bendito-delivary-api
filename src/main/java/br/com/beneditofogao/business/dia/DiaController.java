@@ -93,6 +93,16 @@ public class DiaController {
         return ResponseEntity.ok(detalheService.obterDetalhe(diaId));
     }
 
+    /**
+     * CSV do detalhe de um dia encerrado (HU-011). Somente leitura: não há rota de
+     * escrita neste caminho. O identificador chega como texto e é interpretado pelo
+     * serviço.
+     */
+    @GetMapping("/{diaId}/exportacao")
+    public ResponseEntity<byte[]> exportarDetalhe(@PathVariable String diaId) {
+        return csv(exportacaoService.exportarDetalhe(diaId));
+    }
+
     /** Resposta de download: o arquivo como anexo, com o nome sugerido. */
     private static ResponseEntity<byte[]> csv(ArquivoCsv arquivo) {
         return ResponseEntity.ok()

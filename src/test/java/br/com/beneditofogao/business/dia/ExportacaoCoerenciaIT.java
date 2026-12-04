@@ -2,7 +2,13 @@ package br.com.beneditofogao.business.dia;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import br.com.beneditofogao.business.lancamento.CanalVenda;
+import br.com.beneditofogao.business.lancamento.CategoriaSaida;
+import br.com.beneditofogao.business.lancamento.FormaPagamento;
+import br.com.beneditofogao.business.lancamento.OrigemRecurso;
 import java.net.URI;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -112,5 +118,88 @@ class ExportacaoCoerenciaIT extends ExportacaoIntegrationTestBase {
         confereLista("?dataFinal=2026-03-10");
         confereLista("?dataInicial=2026-03-11");
         confereLista("?dataInicial=2026-03-11&dataFinal=2026-03-09");
+    }
+
+    // Detalhe de um dia.
+
+    private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
+
+    /** Valor de uma linha "nome;valor" do bloco do resumo. */
+    private static String campo(List<String> linhas, String nome) {
+        return linhas.stream()
+                .filter(linha -> linha.startsWith(nome + ";"))
+                .findFirst()
+                .map(linha -> linha.substring(nome.length() + 1))
+                .orElseThrow();
+    }
+
+    private static String nomeMostrado(Map<String, Object> m) {
+        if ("VENDA".equals(m.get("tipo"))) {
+            return CanalVenda.valueOf((String) m.get("canal")).getNome() + ";"
+                    + FormaPagamento.valueOf((String) m.get("formaPagamento")).getNome();
+        }
+        return CategoriaSaida.valueOf((String) m.get("categoria")).getNome() + ";"
+                + OrigemRecurso.valueOf((String) m.get("origemRecurso")).getNome();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void confereDetalhe(Long diaId) {
+        List<String> linhas = linhas(exportarDetalhe(diaId));
+        Map<String, Object> detalhe = detalheComoMapa(diaId).getBody();
+        Map<String, Object> resumoDoDetalhe = (Map<String, Object>) detalhe.get("resumo");
+        Map<String, Object> fechamento = (Map<String, Object>) detalhe.get("fechamento");
+        ResumoDiaDTO resumo = resumo(diaId).getBody();
+
+        // Resumo do CSV igual ao do detalhe da HU-010 e ao resumo da HU-006.
+        assertEquals(resumoDoDetalhe.get("totalEntradas"), decimal(campo(linhas, "Entradas")));
+        assertEquals(resumoDoDetalhe.get("despesas"), decimal(campo(linhas, "Despesas")));
+        assertEquals(resumoDoDetalhe.get("sangrias"), decimal(campo(linhas, "Sangrias")));
+        assertEquals(resumoDoDetalhe.get("resultado"), decimal(campo(linhas, "Resultado do dia")));
+        assertEquals(resumo.totalEntradas(), decimal(campo(linhas, "Entradas")));
+        assertEquals(resumo.despesas(), decimal(campo(linhas, "Despesas")));
+        assertEquals(resumo.sangrias(), decimal(campo(linhas, "Sangrias")));
+        assertEquals(resumo.resultado(), decimal(campo(linhas, "Resultado do dia")));
+        assertEquals(fechamento.get("trocoInicial"), decimal(campo(linhas, "Troco que estava na gaveta")));
+        assertEquals(fechamento.get("valorEsperado"), decimal(campo(linhas, "Esperado em gaveta")));
+        assertEquals(fechamento.get("valorContado"), decimal(campo(linhas, "Contado em gaveta")));
+        assertEquals(fechamento.get("diferenca"), decimal(campo(linhas, "Diferença")));
+        assertEquals(dataIso(campo(linhas, "Data")), detalhe.get("dataInicio"));
+        assertEquals(((String) detalhe.get("horaInicio")).substring(0, 5), campo(linhas, "Início"));
+        assertEquals(CsvFormatador.hora(OffsetDateTime.parse((String) detalhe.get("encerradoEm")), FUSO),
+                campo(linhas, "Fechamento"));
+
+        // Movimentações iguais às da listagem da HU-007, na mesma ordem.
+        List<Map<String, Object>> listagem = (List<Map<String, Object>>) restTemplate
+                .getForEntity(URI.create(url("/api/v1/dias/" + diaId + "/lancamentos")), Map.class)
+                .getBody().get("itens");
+        int cabecalho = linhas.indexOf(
+                "Horário;Tipo;Descrição;Canal ou categoria;Pagamento ou origem;Valor;Situação;Estornada em");
+        List<String> movimentacoes = linhas.subList(cabecalho + 1, linhas.size());
+        assertEquals(listagem.size(), movimentacoes.size());
+        for (int i = 0; i < listagem.size(); i++) {
+            Map<String, Object> m = listagem.get(i);
+            String estornadoEm = (String) m.get("estornadoEm");
+            String esperado = String.join(";",
+                    CsvFormatador.hora(OffsetDateTime.parse((String) m.get("registradoEm")), FUSO),
+                    "VENDA".equals(m.get("tipo")) ? "Venda" : "Saída",
+                    CsvFormatador.textoLivre((String) m.get("descricao")),
+                    nomeMostrado(m),
+                    ((String) m.get("valor")).replace('.', ','),
+                    Boolean.TRUE.equals(m.get("estornado")) ? "Estornada" : "Válida",
+                    estornadoEm == null ? "" : CsvFormatador.dataHoraEstorno(OffsetDateTime.parse(estornadoEm), FUSO));
+            assertEquals(esperado, movimentacoes.get(i));
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void detalheIgualAoDetalheAoResumoEAListagemEmCadaDia() {
+        massa();
+
+        List<Map<String, Object>> itens = (List<Map<String, Object>>) historico("").getBody().get("itens");
+        assertEquals(4, itens.size());
+        for (Map<String, Object> item : itens) {
+            confereDetalhe(((Number) item.get("id")).longValue());
+        }
     }
 }

@@ -1,8 +1,11 @@
 package br.com.beneditofogao.business.dia;
 
 import br.com.beneditofogao.business.lancamento.ILancamentoRepository;
+import br.com.beneditofogao.business.lancamento.LancamentoModel;
+import br.com.beneditofogao.core.exceptions.BusinessException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -20,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ExportacaoDiaService implements IExportacaoDiaService {
 
     static final String NOME_LISTA = "caixas-bendito-fogao.csv";
+    private static final DateTimeFormatter DATA_DO_NOME = DateTimeFormatter.ofPattern("dd-MM-uuuu");
 
     private final IDiaRepository diaRepository;
     private final IHistoricoValidation periodoValidation;
@@ -65,6 +69,31 @@ public class ExportacaoDiaService implements IExportacaoDiaService {
                 despesas, sangrias, resultado);
 
         return arquivo(NOME_LISTA, mapper.montarLista(linhas, total));
+    }
+
+    /**
+     * Reaproveita as leituras das outras histórias: o dia pela busca sem bloqueio da
+     * HU-002, os totais pelo resumo da HU-006, o fechamento da HU-008 pela leitura do
+     * detalhe da HU-010 e as movimentações pela listagem da HU-007, na ordem dela.
+     * A relação de itens vendidos entra com a HU-018; até lá a lista é vazia e o
+     * bloco não sai no arquivo.
+     */
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ArquivoCsv exportarDetalhe(String diaId) {
+        Long id = IdRotaFormato.interpretar(diaId).orElseThrow(DiaNaoEncontradoException::new);
+        DiaModel dia = diaRepository.buscarPorId(id).orElseThrow(DiaNaoEncontradoException::new);
+        if (dia.getEstado() != EstadoDia.ENCERRADO) {
+            throw new BusinessException(DiaMensagens.DIA_NAO_ENCERRADO);
+        }
+
+        ResumoDiaTotais totais = resumoRepository.somarTotais(id);
+        FechamentoValores fechamento = detalheRepository.buscarFechamento(id);
+        List<LancamentoModel> movimentacoes = lancamentoRepository.listarPorDia(id);
+        List<ItemVendidoDetalheDTO> itens = List.of();
+
+        String nome = "caixa-" + DATA_DO_NOME.format(dia.getDataInicio()) + ".csv";
+        return arquivo(nome, mapper.montarDetalhe(dia, totais, fechamento, itens, movimentacoes));
     }
 
     private static ArquivoCsv arquivo(String nome, String csv) {

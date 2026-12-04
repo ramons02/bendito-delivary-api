@@ -2,6 +2,12 @@ package br.com.beneditofogao.business.dia;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import br.com.beneditofogao.business.lancamento.CanalVenda;
+import br.com.beneditofogao.business.lancamento.CategoriaSaida;
+import br.com.beneditofogao.business.lancamento.FormaPagamento;
+import br.com.beneditofogao.business.lancamento.LancamentoModel;
+import br.com.beneditofogao.business.lancamento.LancamentoTipo;
+import br.com.beneditofogao.business.lancamento.OrigemRecurso;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -9,6 +15,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** Montagem dos CSV da HU-011 a partir das leituras já feitas. */
@@ -94,5 +101,164 @@ class ExportacaoCsvMapperTest {
         }
         assertEquals("01/03/2026", partes[1].split(";")[0]);
         assertEquals("05/03/2026", partes[2].split(";")[0]);
+    }
+
+    // Detalhe de um dia (montarDetalhe).
+
+    private static final String CABECALHO_MOVIMENTACOES =
+            "Horário;Tipo;Descrição;Canal ou categoria;Pagamento ou origem;Valor;Situação;Estornada em";
+
+    private static DiaModel diaOnze() {
+        DiaModel dia = new DiaModel();
+        dia.setId(17L);
+        dia.setDataInicio(LocalDate.of(2026, 3, 11));
+        dia.setHoraInicio(LocalTime.of(8, 0));
+        dia.setEstado(EstadoDia.ENCERRADO);
+        dia.setEncerradoEm(OffsetDateTime.parse("2026-03-12T01:10:00Z"));
+        return dia;
+    }
+
+    private static ResumoDiaTotais totais(String entradas, String despesas, String sangrias) {
+        return new ResumoDiaTotais(BigDecimal.ZERO, Map.of(), v(entradas), v(despesas), v(sangrias),
+                BigDecimal.ZERO);
+    }
+
+    private static LancamentoModel venda(String registradoEm, String valor, CanalVenda canal, FormaPagamento forma,
+                                         String descricao, String estornadoEm) {
+        LancamentoModel m = new LancamentoModel();
+        m.setTipo(LancamentoTipo.VENDA);
+        m.setValor(v(valor));
+        m.setCanal(canal);
+        m.setFormaPagamento(forma);
+        m.setDescricao(descricao);
+        m.setRegistradoEm(OffsetDateTime.parse(registradoEm));
+        m.setEstornadoEm(estornadoEm == null ? null : OffsetDateTime.parse(estornadoEm));
+        return m;
+    }
+
+    private static LancamentoModel saida(String registradoEm, String valor, CategoriaSaida categoria,
+                                         OrigemRecurso origem, String descricao) {
+        LancamentoModel m = new LancamentoModel();
+        m.setTipo(LancamentoTipo.SAIDA);
+        m.setValor(v(valor));
+        m.setCategoria(categoria);
+        m.setOrigemRecurso(origem);
+        m.setDescricao(descricao);
+        m.setRegistradoEm(OffsetDateTime.parse(registradoEm));
+        return m;
+    }
+
+    private static List<LancamentoModel> movimentacoesDoCenario7() {
+        return List.of(
+                saida("2026-03-11T22:00:00-03:00", "30.00", CategoriaSaida.SANGRIA, OrigemRecurso.GAVETA, null),
+                saida("2026-03-11T21:30:00-03:00", "40.00", CategoriaSaida.PAGAMENTO_MOTOBOY, OrigemRecurso.GAVETA,
+                        "Troco para o motoboy"),
+                venda("2026-03-11T18:00:00-03:00", "256.00", CanalVenda.WHATSAPP_BALCAO, FormaPagamento.DINHEIRO,
+                        "Venda do balcão", null),
+                venda("2026-03-11T14:10:00-03:00", "20.00", CanalVenda.WHATSAPP_BALCAO, FormaPagamento.PIX,
+                        "=SOMA(A1)", "2026-03-11T17:25:00Z"),
+                venda("2026-03-11T12:00:00-03:00", "64.00", CanalVenda.IFOOD, FormaPagamento.PAGO_ONLINE_APP,
+                        "Pedido 1, Ana; sem cebola", null));
+    }
+
+    private static final String RESUMO_DO_CENARIO_7 = "Resumo do dia" + CRLF
+            + "Data;11/03/2026" + CRLF
+            + "Início;08:00" + CRLF
+            + "Fechamento;22:10" + CRLF
+            + "Troco que estava na gaveta;50,00" + CRLF
+            + "Entradas;320,00" + CRLF
+            + "Despesas;40,00" + CRLF
+            + "Sangrias;30,00" + CRLF
+            + "Resultado do dia;280,00" + CRLF
+            + "Esperado em gaveta;236,00" + CRLF
+            + "Contado em gaveta;231,00" + CRLF
+            + "Diferença;-5,00" + CRLF
+            + "Situação;Falta" + CRLF
+            + CRLF;
+
+    private static final String MOVIMENTACOES_DO_CENARIO_7 = CABECALHO_MOVIMENTACOES + CRLF
+            + "22:00;Saída;\"\";Sangria;Dinheiro da gaveta;30,00;Válida;" + CRLF
+            + "21:30;Saída;\"Troco para o motoboy\";Pagamento de Motoboy;Dinheiro da gaveta;40,00;Válida;" + CRLF
+            + "18:00;Venda;\"Venda do balcão\";WhatsApp/Balcão;Dinheiro;256,00;Válida;" + CRLF
+            + "14:10;Venda;\"'=SOMA(A1)\";WhatsApp/Balcão;PIX;20,00;Estornada;11/03/2026 às 14:25" + CRLF
+            + "12:00;Venda;\"Pedido 1, Ana; sem cebola\";iFood;Pago Online no App;64,00;Válida;" + CRLF;
+
+    @Test
+    void detalheDoExemploDoContratoSemItensVendidos() {
+        String csv = mapper.montarDetalhe(diaOnze(), totais("320.00", "40.00", "30.00"),
+                new FechamentoValores(v("50.00"), v("236.00"), v("231.00"), v("-5.00")), List.of(),
+                movimentacoesDoCenario7());
+
+        assertEquals(BOM + RESUMO_DO_CENARIO_7 + MOVIMENTACOES_DO_CENARIO_7, csv);
+    }
+
+    @Test
+    void detalheComItensVendidosEntreOResumoEAsMovimentacoes() {
+        List<ItemVendidoDetalheDTO> itens = List.of(new ItemVendidoDetalheDTO("Marmita grande", 2, "56.00"),
+                new ItemVendidoDetalheDTO("=Suco", 1, "8.00"));
+
+        String csv = mapper.montarDetalhe(diaOnze(), totais("320.00", "40.00", "30.00"),
+                new FechamentoValores(v("50.00"), v("236.00"), v("231.00"), v("-5.00")), itens,
+                movimentacoesDoCenario7());
+
+        assertEquals(BOM + RESUMO_DO_CENARIO_7
+                + "Itens vendidos" + CRLF
+                + "Item;Quantidade;Valor" + CRLF
+                + "\"Marmita grande\";2;56,00" + CRLF
+                + "\"'=Suco\";1;8,00" + CRLF
+                + CRLF
+                + MOVIMENTACOES_DO_CENARIO_7, csv);
+    }
+
+    @Test
+    void detalheDeDiaSemConferenciaTemOsValoresDoFechamentoVazios() {
+        String csv = mapper.montarDetalhe(diaOnze(), totais("100.00", "120.50", "0.00"),
+                FechamentoValores.semConferencia(), List.of(), List.of());
+
+        assertEquals(BOM + "Resumo do dia" + CRLF
+                + "Data;11/03/2026" + CRLF
+                + "Início;08:00" + CRLF
+                + "Fechamento;22:10" + CRLF
+                + "Troco que estava na gaveta;" + CRLF
+                + "Entradas;100,00" + CRLF
+                + "Despesas;120,50" + CRLF
+                + "Sangrias;0,00" + CRLF
+                + "Resultado do dia;-20,50" + CRLF
+                + "Esperado em gaveta;" + CRLF
+                + "Contado em gaveta;" + CRLF
+                + "Diferença;" + CRLF
+                + "Situação;Sem conferência" + CRLF
+                + CRLF
+                + CABECALHO_MOVIMENTACOES + CRLF, csv);
+    }
+
+    @Test
+    void movimentacoesComTodosOsNomesMostradosNaOrdemRecebida() {
+        List<LancamentoModel> movimentacoes = List.of(
+                venda("2026-03-11T09:00:00-03:00", "1.00", CanalVenda.TELEFONE, FormaPagamento.CARTAO_CREDITO,
+                        "\"aspas\"", null),
+                venda("2026-03-11T10:00:00-03:00", "1234.50", CanalVenda.APP_PROPRIO,
+                        FormaPagamento.CARTAO_DEBITO, "", null),
+                venda("2026-03-11T08:00:00-03:00", "2.00", CanalVenda.RAPPI_OUTROS, FormaPagamento.VOUCHER_VR,
+                        "-desconto", "2026-03-12T00:05:00-03:00"),
+                saida("2026-03-11T11:00:00-03:00", "3.00", CategoriaSaida.COMPRA_INSUMOS, OrigemRecurso.CONTA_PIX,
+                        "+frete"),
+                saida("2026-03-11T12:00:00-03:00", "4.00", CategoriaSaida.COMPRA_EMERGENCIAL, OrigemRecurso.GAVETA,
+                        "@gás"),
+                saida("2026-03-11T13:00:00-03:00", "5.00", CategoriaSaida.OUTRAS_DESPESAS, OrigemRecurso.GAVETA,
+                        "linha 1\nlinha 2"));
+
+        String csv = mapper.montarDetalhe(diaOnze(), totais("0", "0", "0"), FechamentoValores.semConferencia(),
+                List.of(), movimentacoes);
+
+        String movimentos = csv.substring(csv.indexOf(CABECALHO_MOVIMENTACOES));
+        assertEquals(CABECALHO_MOVIMENTACOES + CRLF
+                + "09:00;Venda;\"\"\"aspas\"\"\";Telefone;Cartão de Crédito;1,00;Válida;" + CRLF
+                + "10:00;Venda;\"\";App Próprio;Cartão de Débito;1234,50;Válida;" + CRLF
+                + "08:00;Venda;\"'-desconto\";Rappi/Outros;Voucher/VR;2,00;Estornada;12/03/2026 às 00:05" + CRLF
+                + "11:00;Saída;\"'+frete\";Compra de Insumos;Conta/PIX;3,00;Válida;" + CRLF
+                + "12:00;Saída;\"'@gás\";Compra Emergencial;Dinheiro da gaveta;4,00;Válida;" + CRLF
+                + "13:00;Saída;\"linha 1\nlinha 2\";Outras Despesas;Dinheiro da gaveta;5,00;Válida;" + CRLF,
+                movimentos);
     }
 }

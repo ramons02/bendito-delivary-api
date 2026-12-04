@@ -8,6 +8,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import br.com.beneditofogao.business.lancamento.ILancamentoRepository;
+import br.com.beneditofogao.business.lancamento.CanalVenda;
+import br.com.beneditofogao.business.lancamento.FormaPagamento;
+import br.com.beneditofogao.business.lancamento.LancamentoModel;
+import br.com.beneditofogao.business.lancamento.LancamentoTipo;
+import br.com.beneditofogao.core.exceptions.BusinessException;
+import br.com.beneditofogao.core.exceptions.EntidadeNaoEncontradaException;
 import br.com.beneditofogao.core.exceptions.FieldValidationException;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
@@ -18,9 +24,13 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -116,6 +126,108 @@ class ExportacaoDiaServiceTest {
     @Test
     void exportarListaAbreTransacaoSomenteLeituraRepeatableRead() throws Exception {
         Method metodo = ExportacaoDiaService.class.getMethod("exportarLista", String.class, String.class);
+        Transactional transacao = metodo.getAnnotation(Transactional.class);
+        assertTrue(transacao.readOnly());
+        assertEquals(Isolation.REPEATABLE_READ, transacao.isolation());
+        assertEquals(Propagation.REQUIRED, transacao.propagation());
+    }
+
+    // Detalhe de um dia (exportarDetalhe).
+
+    private static DiaModel dia(Long id, EstadoDia estado) {
+        DiaModel dia = new DiaModel();
+        dia.setId(id);
+        dia.setDataInicio(LocalDate.of(2026, 3, 11));
+        dia.setHoraInicio(LocalTime.of(8, 0));
+        dia.setEstado(estado);
+        if (estado == EstadoDia.ENCERRADO) {
+            dia.setEncerradoEm(OffsetDateTime.parse("2026-03-11T22:10:00-03:00"));
+        }
+        return dia;
+    }
+
+    private static LancamentoModel vendaEstornada() {
+        LancamentoModel m = new LancamentoModel();
+        m.setTipo(LancamentoTipo.VENDA);
+        m.setValor(new BigDecimal("20.00"));
+        m.setCanal(CanalVenda.WHATSAPP_BALCAO);
+        m.setFormaPagamento(FormaPagamento.PIX);
+        m.setRegistradoEm(OffsetDateTime.parse("2026-03-11T14:10:00-03:00"));
+        m.setEstornadoEm(OffsetDateTime.parse("2026-03-12T00:20:00-03:00"));
+        return m;
+    }
+
+    private void diaEncerradoComLeituras(Long id) {
+        when(diaRepository.buscarPorId(id)).thenReturn(Optional.of(dia(id, EstadoDia.ENCERRADO)));
+        when(resumoRepository.somarTotais(id)).thenReturn(new ResumoDiaTotais(BigDecimal.ZERO, Map.of(),
+                new BigDecimal("320.00"), new BigDecimal("40.00"), new BigDecimal("30.00"), BigDecimal.ZERO));
+        when(detalheRepository.buscarFechamento(id)).thenReturn(new FechamentoValores(new BigDecimal("50.00"),
+                new BigDecimal("236.00"), new BigDecimal("231.00"), new BigDecimal("-5.00")));
+        when(lancamentoRepository.listarPorDia(id)).thenReturn(List.of(vendaEstornada()));
+    }
+
+    @Test
+    void detalheLeNaOrdemEMontaOArquivoComONomeDaData() {
+        diaEncerradoComLeituras(17L);
+
+        ArquivoCsv arquivo = service.exportarDetalhe("17");
+
+        InOrder ordem = inOrder(diaRepository, resumoRepository, detalheRepository, lancamentoRepository);
+        ordem.verify(diaRepository).buscarPorId(17L);
+        ordem.verify(resumoRepository).somarTotais(17L);
+        ordem.verify(detalheRepository).buscarFechamento(17L);
+        ordem.verify(lancamentoRepository).listarPorDia(17L);
+        assertEquals("caixa-11-03-2026.csv", arquivo.nome());
+        String csv = texto(arquivo);
+        assertTrue(csv.startsWith("\uFEFFResumo do dia\r\nData;11/03/2026\r\n"), csv);
+        assertTrue(csv.contains("\r\nResultado do dia;280,00\r\n"), csv);
+        assertTrue(csv.contains("\r\nSituação;Falta\r\n\r\nHorário;"), csv);
+        assertTrue(csv.endsWith("14:10;Venda;\"\";WhatsApp/Balcão;PIX;20,00;Estornada;12/03/2026 às 00:20\r\n"),
+                csv);
+        verifyNoInteractions(validation);
+    }
+
+    @Test
+    void zerosAEsquerdaValemOMesmoDia() {
+        diaEncerradoComLeituras(17L);
+
+        assertEquals("caixa-11-03-2026.csv", service.exportarDetalhe("017").nome());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"+17", "-1", " 17", "17 ", "", "\u0661\u0667", "abc", "99999999999999999999"})
+    void identificadorInvalidoEDiaNaoEncontradoSemNenhumaLeitura(String diaId) {
+        EntidadeNaoEncontradaException erro = assertThrows(EntidadeNaoEncontradaException.class,
+                () -> service.exportarDetalhe(diaId));
+
+        assertEquals(DiaMensagens.DIA_NAO_ENCONTRADO, erro.getMessage());
+        verifyNoInteractions(diaRepository, resumoRepository, detalheRepository, lancamentoRepository, validation);
+    }
+
+    @Test
+    void diaInexistenteEDiaNaoEncontradoSemOutraLeitura() {
+        when(diaRepository.buscarPorId(99L)).thenReturn(Optional.empty());
+
+        EntidadeNaoEncontradaException erro = assertThrows(EntidadeNaoEncontradaException.class,
+                () -> service.exportarDetalhe("99"));
+
+        assertEquals(DiaMensagens.DIA_NAO_ENCONTRADO, erro.getMessage());
+        verifyNoInteractions(resumoRepository, detalheRepository, lancamentoRepository);
+    }
+
+    @Test
+    void diaEmAndamentoERecusadoComAMensagemDoDetalhe() {
+        when(diaRepository.buscarPorId(18L)).thenReturn(Optional.of(dia(18L, EstadoDia.EM_ANDAMENTO)));
+
+        BusinessException erro = assertThrows(BusinessException.class, () -> service.exportarDetalhe("18"));
+
+        assertEquals(DiaMensagens.DIA_NAO_ENCERRADO, erro.getMessage());
+        verifyNoInteractions(resumoRepository, detalheRepository, lancamentoRepository);
+    }
+
+    @Test
+    void exportarDetalheAbreTransacaoSomenteLeituraRepeatableRead() throws Exception {
+        Method metodo = ExportacaoDiaService.class.getMethod("exportarDetalhe", String.class);
         Transactional transacao = metodo.getAnnotation(Transactional.class);
         assertTrue(transacao.readOnly());
         assertEquals(Isolation.REPEATABLE_READ, transacao.isolation());

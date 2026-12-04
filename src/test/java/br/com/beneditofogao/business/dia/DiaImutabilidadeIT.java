@@ -37,10 +37,11 @@ class DiaImutabilidadeIT extends DiaIntegrationTestBase {
         // O resumo da HU-006 é só leitura e entra na lista como GET. A conferência da
         // HU-008 é POST por levar o valor contado no corpo, mas só lê e nunca grava. O
         // detalhe do dia encerrado da HU-010 é só leitura e entra como GET, assim como as
-        // exportações em CSV da HU-011.
+        // duas exportações em CSV da HU-011.
         assertEquals(Set.of("/api/v1/dias/atual", "/api/v1/dias/atual/encerrar",
                 "/api/v1/dias/atual/conferir", "/api/v1/dias/encerrados", "/api/v1/dias/{diaId}/resumo",
-                "/api/v1/dias/{diaId}/detalhe", "/api/v1/dias/encerrados/exportacao"),
+                "/api/v1/dias/{diaId}/detalhe", "/api/v1/dias/encerrados/exportacao",
+                "/api/v1/dias/{diaId}/exportacao"),
                 padroes);
 
         for (Map.Entry<RequestMappingInfo, ?> rota : rotasDoDia.entrySet()) {
