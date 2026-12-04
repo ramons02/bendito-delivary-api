@@ -5,6 +5,10 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 ## Não lançado
 
 ### Adicionado
+
+- Imagem Docker da API (`Dockerfile` em dois estágios, compila com Maven e roda só com o JRE 25, usuário sem privilégio) para a homologação no Render.
+
+### Adicionado
 * Esteira de testes no GitHub Actions: roda os testes unitários e de integração a cada pedido de merge e a cada envio para `main`.
 * Dia de caixa em andamento criado no primeiro acesso, sem etapa de abertura: a leitura do dia atual cria o dia quando necessário, é idempotente e devolve data e horário reais de início, estado, indicador de dia iniciado em data anterior e quantidade de lançamentos.
 * Migration das tabelas `dia` e `lancamento`, com restrição de unicidade do dia em andamento no banco.
