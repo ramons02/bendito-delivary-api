@@ -27,9 +27,13 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Cenário 11 do guia rápido: todas as rotas da tabela do plano da HU-013 (specs 001 a
- * 011), as do cardápio (spec 014), as do pedido (specs 015, 016 e 017) e as das contas (spec 024) recusam com {@code 401} sem sessão válida, antes de qualquer
+ * 011), as do cardápio (spec 014), as do pedido (specs 015, 016 e 017), as das contas e as de
+ * escrita da marca (spec 024) recusam com {@code 401} sem sessão válida, antes de qualquer
  * outra verificação e sem ler nem gravar nada. Rota nova de outra spec acrescenta a
- * linha em {@link #rotas()}.
+ * linha em {@link #rotas()}. A leitura da marca e a logo são as únicas rotas de dados abertas
+ * (Artigo VI, emenda 1.5.0) e ficam fora da lista, com um teste próprio. Com sessão, o
+ * {@code PUT} da marca vai com corpo vazio ({@code 400}, sem gravar) e a restauração só grava o
+ * padrão, o estado esperado pelos demais testes.
  */
 class RotasProtegidasIT extends AbstractIntegrationTest {
 
@@ -86,7 +90,9 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
                 new Rota(HttpMethod.POST, "/api/v1/contas/999999/desativacao", null),
                 new Rota(HttpMethod.POST, "/api/v1/contas/999999/reativacao", null),
                 new Rota(HttpMethod.PUT, "/api/v1/minha-conta/senha", "{}"),
-                new Rota(HttpMethod.PUT, "/api/v1/minha-conta/usuario", "{}"));
+                new Rota(HttpMethod.PUT, "/api/v1/minha-conta/usuario", "{}"),
+                new Rota(HttpMethod.PUT, "/api/v1/marca", "{}"),
+                new Rota(HttpMethod.POST, "/api/v1/marca/restauracao", null));
     }
 
     private Long dia;
@@ -142,8 +148,9 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
     }
 
     /**
-     * Fotografia completa das tabelas do caixa, do cardápio, dos pedidos, das contas e do controle
-     * de tentativas, para provar que nada foi gravado.
+     * Fotografia completa das tabelas do caixa, do cardápio, dos pedidos, das contas, da marca (a
+     * imagem pelo resumo, para a comparação não depender do arranjo de bytes) e do controle de
+     * tentativas, para provar que nada foi gravado.
      */
     private List<Map<String, Object>> fotografia() {
         List<Map<String, Object>> linhas = new ArrayList<>();
@@ -153,6 +160,8 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
         linhas.addAll(jdbc.queryForList("SELECT * FROM pedido ORDER BY id"));
         linhas.addAll(jdbc.queryForList("SELECT * FROM item_pedido ORDER BY id"));
         linhas.addAll(jdbc.queryForList("SELECT * FROM conta_admin ORDER BY id"));
+        linhas.addAll(jdbc.queryForList("SELECT id, nome, lema, whatsapp1, whatsapp2, instagram, cor, "
+                + "md5(logo) AS logo, logo_tipo, logo_versao, data_hora_criacao, ativo FROM marca"));
         linhas.addAll(jdbc.queryForList("SELECT * FROM controle_login"));
         return linhas;
     }
@@ -372,6 +381,44 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
                     assertTrue(situacao == 200 || situacao == 400 || situacao == 404, rota + " " + situacao);
                 });
 
+        assertEquals(antes, fotografia());
+    }
+
+    @Test
+    void leituraDaMarcaELogoRespondemSemSessao() {
+        List<Map<String, Object>> antes = fotografia();
+
+        for (Supplier<TestRestTemplate> cliente : clientesSemSessaoValida().values()) {
+            ResponseEntity<String> leitura =
+                    chamar(cliente.get(), new Rota(HttpMethod.GET, "/api/v1/marca", null), null);
+            assertEquals(200, leitura.getStatusCode().value());
+            assertEquals("no-store", leitura.getHeaders().getCacheControl());
+            ResponseEntity<String> logo =
+                    chamar(cliente.get(), new Rota(HttpMethod.GET, "/api/v1/marca/logo", null), null);
+            assertEquals(404, logo.getStatusCode().value());
+            assertEquals("A marca usa a logo padrão.", JSON.readValue(logo.getBody(), Map.class).get("mensagem"));
+        }
+
+        assertEquals(antes, fotografia());
+    }
+
+    @Test
+    void escritaDaMarcaSemSessaoRecebe401AntesDoCorpo() {
+        Rota salvar = new Rota(HttpMethod.PUT, "/api/v1/marca", null);
+        Rota restaurar = new Rota(HttpMethod.POST, "/api/v1/marca/restauracao", null);
+        String valido = "{\"nome\":\"Casa da Ana\",\"lema\":\"Comida\",\"cor\":\"ERVA\"}";
+        List<Map<String, Object>> antes = fotografia();
+
+        assertEquals(401, chamar(restTemplateSemSessao(), salvar, "{isto não é json").getStatusCode().value());
+        assertEquals(401, chamar(restTemplateSemSessao(), salvar, "{}").getStatusCode().value());
+        assertEquals(401, chamar(restTemplateSemSessao(), salvar, valido).getStatusCode().value());
+        assertEquals(401, chamar(restTemplateSemSessao(), restaurar, null).getStatusCode().value());
+        assertEquals(401, chamar(restTemplateSemSessao(), new Rota(HttpMethod.DELETE, "/api/v1/marca", null), null)
+                .getStatusCode().value());
+        assertEquals(antes, fotografia());
+
+        assertEquals(400, chamar(restTemplate, salvar, "{isto não é json").getStatusCode().value());
+        assertEquals(400, chamar(restTemplate, salvar, "{}").getStatusCode().value());
         assertEquals(antes, fotografia());
     }
 
