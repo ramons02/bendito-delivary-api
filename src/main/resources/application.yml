@@ -21,11 +21,13 @@ cors:
 app:
   fuso: ${APP_FUSO:America/Sao_Paulo}
 
-# Administrador único (HU-013). ADMIN_SENHA_HASH é secreta: o resumo BCrypt da senha, nunca a senha.
+# Administradores (HU-013). ADMIN_SENHA_HASH é secreta: o resumo BCrypt da senha, nunca a senha.
 # Sem as duas, ou com o resumo fora do formato, a API não inicia.
 admin:
   usuario: ${ADMIN_USUARIO:}
   senha-hash: ${ADMIN_SENHA_HASH:}
+  # Outros administradores, opcional: usuario:resumo separados por ";". ADMIN_CONTAS_EXTRAS é secreta.
+  contas-extras: ${ADMIN_CONTAS_EXTRAS:}
 
 # Sessão de SESSAO_HORAS desde a entrada, sem renovar. SESSAO_COOKIE_SEGURO=false só no
 # desenvolvimento local em http.

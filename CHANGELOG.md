@@ -6,6 +6,7 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 
 ### Adicionado
 
+- Vários administradores: além de `ADMIN_USUARIO` e `ADMIN_SENHA_HASH`, a variável opcional e secreta `ADMIN_CONTAS_EXTRAS` recebe até 10 contas no formato `usuario:resumo` separadas por `;`, todas com o mesmo acesso. A conta fora da regra ou o usuário repetido impedem a subida, sem mostrar o valor. A senha continua conferida pelo BCrypt uma única vez por tentativa. A sessão passa a guardar quem entrou (coluna `usuario` em `sessao_admin`, migração V14), e a entrada e a confirmação devolvem esse usuário; sessões anteriores ficam com a conta principal. O bloqueio de tentativas continua global.
 - Imagem Docker da API (`Dockerfile` em dois estágios, compila com Maven e roda só com o JRE 25, usuário sem privilégio) para a homologação no Render.
 
 ### Adicionado
