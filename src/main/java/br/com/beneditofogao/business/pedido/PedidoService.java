@@ -5,9 +5,12 @@ import br.com.beneditofogao.business.cardapio.ItemCardapioModel;
 import br.com.beneditofogao.business.dia.DiaLancamentoGuard;
 import br.com.beneditofogao.business.dia.DiaModel;
 import br.com.beneditofogao.business.dia.DiaNaoEncontradoException;
+import br.com.beneditofogao.business.dia.IDiaRepository;
 import br.com.beneditofogao.business.dia.IdRotaFormato;
+import br.com.beneditofogao.business.lancamento.ILancamentoRepository;
 import br.com.beneditofogao.business.lancamento.ILancamentoService;
 import br.com.beneditofogao.business.lancamento.LancamentoDTO;
+import br.com.beneditofogao.business.lancamento.LancamentoModel;
 import br.com.beneditofogao.business.lancamento.LancamentoTipo;
 import br.com.beneditofogao.business.lancamento.OrigemLancamento;
 import br.com.beneditofogao.business.pedido.IPedidoValidation.ItemConferido;
@@ -22,6 +25,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -33,16 +37,21 @@ public class PedidoService implements IPedidoService {
     private final ILancamentoService lancamentoService;
     private final DiaLancamentoGuard guard;
     private final PedidoMapper mapper;
+    private final IDiaRepository diaRepository;
+    private final ILancamentoRepository lancamentoRepository;
 
     public PedidoService(IPedidoValidation validation, IPedidoRepository repository,
                          IItemCardapioRepository cardapioRepository, ILancamentoService lancamentoService,
-                         DiaLancamentoGuard guard, PedidoMapper mapper) {
+                         DiaLancamentoGuard guard, PedidoMapper mapper, IDiaRepository diaRepository,
+                         ILancamentoRepository lancamentoRepository) {
         this.validation = validation;
         this.repository = repository;
         this.cardapioRepository = cardapioRepository;
         this.lancamentoService = lancamentoService;
         this.guard = guard;
         this.mapper = mapper;
+        this.diaRepository = diaRepository;
+        this.lancamentoRepository = lancamentoRepository;
     }
 
     /**
@@ -83,6 +92,28 @@ public class PedidoService implements IPedidoService {
         gravado.setItens(itens);
 
         return mapper.toDto(gravado, venda);
+    }
+
+    /**
+     * Leitura de um pedido, para a reimpressão. Ordem do contrato: dia (sem trava e sem a
+     * guarda, para valer também em dia encerrado), pedido naquele dia e venda ligada,
+     * todos na mesma transação somente de leitura com REPEATABLE_READ, para que o pedido
+     * e o cancelado sejam do mesmo instante.
+     */
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PedidoDTO buscar(String diaId, String pedidoId) {
+        Long idDia = IdRotaFormato.interpretar(diaId).orElseThrow(DiaNaoEncontradoException::new);
+        DiaModel dia = diaRepository.buscarPorId(idDia).orElseThrow(DiaNaoEncontradoException::new);
+
+        PedidoModel pedido = IdRotaFormato.interpretar(pedidoId)
+                .flatMap(id -> repository.buscarPorIdNoDia(id, dia.getId()))
+                .orElseThrow(PedidoNaoEncontradoException::new);
+
+        LancamentoModel venda = lancamentoRepository.buscarPorIdNoDia(pedido.getLancamentoId(), dia.getId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Venda ligada ausente no pedido " + pedido.getId()));
+        return mapper.toDto(pedido, venda);
     }
 
     /**
