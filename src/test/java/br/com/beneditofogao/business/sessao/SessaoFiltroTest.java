@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -94,6 +95,33 @@ class SessaoFiltroTest {
 
         assertEquals(401, resposta.getStatus());
         verifyNoInteractions(cadeia);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/marca", "/api/v1/marca/logo"})
+    void leiturasDaMarcaPassamSemSessao(String caminho) throws Exception {
+        MockHttpServletRequest pedido = pedido("GET", caminho);
+        MockHttpServletResponse resposta = new MockHttpServletResponse();
+
+        filtro.doFilter(pedido, resposta, cadeia);
+
+        verify(cadeia).doFilter(pedido, resposta);
+        verifyNoInteractions(service);
+        assertEquals("no-store", resposta.getHeader("Cache-Control"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PUT, /api/v1/marca", "POST, /api/v1/marca/restauracao", "GET, /api/v1/marca/restauracao",
+            "DELETE, /api/v1/marca", "DELETE, /api/v1/marca/logo", "POST, /api/v1/marca", "PUT, /api/v1/marca/logo",
+            "GET, /api/v1/marca/outra", "GET, /api/v1/marca/logo/extra"})
+    void escritaDaMarcaEOutrosCaminhosExigemSessao(String metodo, String caminho) throws Exception {
+        MockHttpServletRequest pedido = pedido(metodo, caminho);
+        MockHttpServletResponse resposta = new MockHttpServletResponse();
+
+        filtro.doFilter(pedido, resposta, cadeia);
+
+        assert401(resposta);
+        verifyNoInteractions(cadeia, service);
     }
 
     @Test

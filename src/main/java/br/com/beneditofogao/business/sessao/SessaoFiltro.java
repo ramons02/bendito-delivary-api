@@ -17,7 +17,10 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Exige sessão válida em todo caminho de {@code /api/}, salvo a pré-verificação
- * do navegador ({@code OPTIONS}) e as três rotas da sessão. Sem sessão, responde
+ * do navegador ({@code OPTIONS}), as três rotas da sessão e a leitura da identidade da marca
+ * ({@code GET} em {@code /api/v1/marca} e {@code /api/v1/marca/logo}, Artigo VI, emenda 1.5.0),
+ * as únicas rotas de dados abertas. Qualquer outro método nesses caminhos, e a restauração da
+ * marca, exigem sessão. Sem sessão, responde
  * {@code 401} antes do controlador, sem ler nem gravar nada. Toda resposta de
  * {@code /api/} leva {@code Cache-Control: no-store}.
  *
@@ -33,6 +36,8 @@ public class SessaoFiltro extends OncePerRequestFilter {
     public static final String ATRIBUTO_SESSAO = "br.com.beneditofogao.sessaoAtiva";
     static final String PREFIXO_PROTEGIDO = "/api/";
     private static final Set<String> METODOS_ABERTOS_DA_SESSAO = Set.of("POST", "GET", "DELETE");
+    /** Leitura da identidade e imagem da logo, abertas só no {@code GET} (HU-024, FR-033). */
+    private static final Set<String> LEITURAS_ABERTAS_DA_MARCA = Set.of("/api/v1/marca", "/api/v1/marca/logo");
 
     private final ISessaoService service;
     private final ObjectMapper json;
@@ -65,7 +70,10 @@ public class SessaoFiltro extends OncePerRequestFilter {
         if ("OPTIONS".equals(metodo)) {
             return true;
         }
-        return SessaoController.CAMINHO.equals(caminho) && METODOS_ABERTOS_DA_SESSAO.contains(metodo);
+        if (SessaoController.CAMINHO.equals(caminho) && METODOS_ABERTOS_DA_SESSAO.contains(metodo)) {
+            return true;
+        }
+        return "GET".equals(metodo) && LEITURAS_ABERTAS_DA_MARCA.contains(caminho);
     }
 
     private boolean sessaoValida(HttpServletRequest request) {
