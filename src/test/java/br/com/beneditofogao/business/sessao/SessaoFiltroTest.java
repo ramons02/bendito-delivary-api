@@ -2,7 +2,9 @@ package br.com.beneditofogao.business.sessao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -131,7 +133,7 @@ class SessaoFiltroTest {
 
     @Test
     void codigoDesconhecidoOuSessaoVencidaRecebe401() throws Exception {
-        when(service.confirmar("vencido")).thenReturn(Optional.empty());
+        when(service.sessaoAtiva("vencido")).thenReturn(Optional.empty());
         MockHttpServletRequest pedido = pedido("GET", "/api/itens-cardapio");
         pedido.setCookies(new Cookie("bf_sessao", "vencido"));
         MockHttpServletResponse resposta = new MockHttpServletResponse();
@@ -144,7 +146,7 @@ class SessaoFiltroTest {
 
     @Test
     void sessaoValidaChamaACadeia() throws Exception {
-        when(service.confirmar("valido")).thenReturn(Optional.of(new SessaoDTO("admin", 100)));
+        when(service.sessaoAtiva("valido")).thenReturn(Optional.of(new SessaoAtiva(7L, 3L, "admin", 100)));
         MockHttpServletRequest pedido = pedido("GET", "/api/v1/dias/atual");
         pedido.setCookies(new Cookie("outro", "x"), new Cookie("bf_sessao", "valido"));
         MockHttpServletResponse resposta = new MockHttpServletResponse();
@@ -154,6 +156,38 @@ class SessaoFiltroTest {
         verify(cadeia).doFilter(pedido, resposta);
         assertEquals(200, resposta.getStatus());
         assertEquals("no-store", resposta.getHeader("Cache-Control"));
+    }
+
+    @Test
+    void sessaoValidaChegaACadeiaNoAtributoDoPedido() throws Exception {
+        SessaoAtiva ativa = new SessaoAtiva(7L, 3L, "admin", 100);
+        when(service.sessaoAtiva("valido")).thenReturn(Optional.of(ativa));
+        MockHttpServletRequest pedido = pedido("PUT", "/api/v1/minha-conta/senha");
+        pedido.setCookies(new Cookie("bf_sessao", "valido"));
+        MockHttpServletResponse resposta = new MockHttpServletResponse();
+        Object[] visto = new Object[1];
+        doAnswer(chamada -> {
+            visto[0] = ((MockHttpServletRequest) chamada.getArgument(0)).getAttribute(SessaoFiltro.ATRIBUTO_SESSAO);
+            return null;
+        }).when(cadeia).doFilter(pedido, resposta);
+
+        filtro.doFilter(pedido, resposta, cadeia);
+
+        assertSame(ativa, visto[0]);
+        verify(service, never()).confirmar("valido");
+    }
+
+    @Test
+    void semSessaoValidaNaoGuardaOAtributo() throws Exception {
+        when(service.sessaoAtiva("vencido")).thenReturn(Optional.empty());
+        MockHttpServletRequest pedido = pedido("GET", "/api/v1/contas");
+        pedido.setCookies(new Cookie("bf_sessao", "vencido"));
+        MockHttpServletResponse resposta = new MockHttpServletResponse();
+
+        filtro.doFilter(pedido, resposta, cadeia);
+
+        assertNull(pedido.getAttribute(SessaoFiltro.ATRIBUTO_SESSAO));
+        assert401(resposta);
     }
 
     private static void assert401(MockHttpServletResponse resposta) throws Exception {

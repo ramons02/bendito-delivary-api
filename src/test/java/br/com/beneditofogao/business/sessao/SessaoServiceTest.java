@@ -27,6 +27,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import br.com.beneditofogao.business.conta.ContaModel;
+import br.com.beneditofogao.business.conta.IContaRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +43,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Serviço da sessão com o controle de tentativas sem bloqueio (HU-013, cenários 1, 2, 9,
- * 10 e 16). O bloqueio da História 3 fica em {@link SessaoServiceBloqueioTest}.
+ * 10 e 16), com as contas do banco (HU-024, FR-004 e FR-005). O bloqueio da História 3 fica
+ * em {@link SessaoServiceBloqueioTest}.
  */
 @ExtendWith(MockitoExtension.class)
 class SessaoServiceTest {
@@ -52,10 +55,13 @@ class SessaoServiceTest {
     /** Resumo só no formato BCrypt; o codificador é simulado. */
     private static final String RESUMO = "$2a$12$" + "b".repeat(53);
     private static final String SENHA = "Senha-Certa-1";
+    /** Resumo que o codificador simulado devolve na subida, no lugar do resumo fictício. */
+    private static final String RESUMO_FICTICIO = "$2a$10$" + "f".repeat(53);
 
     @Mock ISessaoRepository repository;
     @Mock PasswordEncoder codificador;
     @Mock IControleLoginRepository controle;
+    @Mock IContaRepository contas;
 
     private final GeradorToken gerador = new GeradorToken();
     private SessaoService service;
@@ -64,17 +70,36 @@ class SessaoServiceTest {
     @BeforeEach
     void preparar() {
         lenient().when(controle.travar()).thenReturn(new IControleLoginRepository.ControleLogin(0, null));
-        service = new SessaoService(repository, controle, new SessaoValidation(),
-                new CredencialAdministrador("admin", RESUMO), new SessaoPropriedades(null, null, null, null),
-                codificador, gerador, RELOGIO);
+        lenient().when(codificador.encode(anyString())).thenReturn(RESUMO_FICTICIO);
+        lenient().when(contas.buscarPorUsuario("admin")).thenReturn(Optional.of(conta(1L, "admin", RESUMO, true)));
+        service = servicoCom(new SessaoPropriedades(null, null, null, null));
         logs = new ListAppender<>();
         logs.start();
-        ((Logger) LoggerFactory.getLogger(SessaoService.class)).addAppender(logs);
+        logDoModulo().addAppender(logs);
     }
 
     @AfterEach
     void soltarLogs() {
-        ((Logger) LoggerFactory.getLogger(SessaoService.class)).detachAppender(logs);
+        logDoModulo().detachAppender(logs);
+    }
+
+    /** Log do módulo da sessão: o serviço e o controle de tentativas. */
+    private static Logger logDoModulo() {
+        return (Logger) LoggerFactory.getLogger(SessaoService.class.getPackageName());
+    }
+
+    private SessaoService servicoCom(SessaoPropriedades propriedades) {
+        return new SessaoService(repository, controle, new SessaoValidation(), contas,
+                new ControleTentativas(controle, propriedades), propriedades, codificador, gerador, RELOGIO);
+    }
+
+    static ContaModel conta(Long id, String usuario, String resumo, boolean ativa) {
+        ContaModel conta = new ContaModel();
+        conta.setId(id);
+        conta.setUsuario(usuario);
+        conta.setSenhaResumo(resumo);
+        conta.setAtivo(ativa);
+        return conta;
     }
 
     @Test
@@ -90,6 +115,8 @@ class SessaoServiceTest {
         assertEquals(AGORA, gravada.getValue().getIniciadaEm());
         assertEquals(AGORA.plusHours(8), gravada.getValue().getExpiraEm());
         assertEquals(gerador.resumo(aberta.codigo()), gravada.getValue().getTokenResumo());
+        assertEquals(1L, gravada.getValue().getContaId());
+        assertEquals("admin", gravada.getValue().getUsuario());
         assertFalse(aberta.codigo().equals(gravada.getValue().getTokenResumo()));
         verify(codificador, times(1)).matches(anyString(), anyString());
         verify(repository, never()).encerrar(anyString(), any());
@@ -97,9 +124,7 @@ class SessaoServiceTest {
 
     @Test
     void duracaoVemDosParametros() {
-        service = new SessaoService(repository, controle, new SessaoValidation(),
-                new CredencialAdministrador("admin", RESUMO), new SessaoPropriedades("2", null, null, null),
-                codificador, gerador, RELOGIO);
+        service = servicoCom(new SessaoPropriedades("2", null, null, null));
         when(codificador.matches(SENHA, RESUMO)).thenReturn(true);
 
         ResultadoEntrada.Aberta aberta = assertInstanceOf(ResultadoEntrada.Aberta.class,
@@ -119,12 +144,10 @@ class SessaoServiceTest {
 
     @Test
     void usuarioErradoConfereASenhaUmaVezEDevolveAMesmaRecusa() {
-        when(codificador.matches(SENHA, RESUMO)).thenReturn(true);
-
         ResultadoEntrada resultado = service.entrar(new EntradaRequest("outro", SENHA), null);
 
         assertInstanceOf(ResultadoEntrada.Recusada.class, resultado);
-        verify(codificador, times(1)).matches(SENHA, RESUMO);
+        verify(codificador, times(1)).matches(SENHA, RESUMO_FICTICIO);
         verify(codificador, times(1)).matches(anyString(), anyString());
         verify(repository, never()).inserir(any());
     }
@@ -143,7 +166,7 @@ class SessaoServiceTest {
         ResultadoEntrada resultado = service.entrar(new EntradaRequest("a".repeat(61), SENHA), null);
 
         assertInstanceOf(ResultadoEntrada.Recusada.class, resultado);
-        verify(codificador, times(1)).matches(SessaoService.COMPARACAO_FIXA, RESUMO);
+        verify(codificador, times(1)).matches(SessaoService.COMPARACAO_FIXA, RESUMO_FICTICIO);
         verify(codificador, times(1)).matches(anyString(), anyString());
     }
 
@@ -159,7 +182,7 @@ class SessaoServiceTest {
 
         verify(codificador, never()).matches(eq(longa), anyString());
         verify(codificador, never()).matches(eq(longaEmBytes), anyString());
-        verify(codificador, times(2)).matches(SessaoService.COMPARACAO_FIXA, RESUMO);
+        verify(codificador, times(2)).matches(SessaoService.COMPARACAO_FIXA, RESUMO_FICTICIO);
     }
 
     @Test
@@ -175,7 +198,8 @@ class SessaoServiceTest {
     void campoEmBrancoNaoConfereACredencial() {
         assertThrows(FieldValidationException.class, () -> service.entrar(new EntradaRequest(" ", SENHA), null));
         assertThrows(FieldValidationException.class, () -> service.entrar(new EntradaRequest("admin", ""), null));
-        verifyNoInteractions(codificador, repository, controle);
+        verify(codificador, never()).matches(anyString(), anyString());
+        verifyNoInteractions(repository, controle, contas);
     }
 
     @Test
@@ -199,6 +223,7 @@ class SessaoServiceTest {
     @Test
     void confirmarDevolveOsSegundosQueFaltamSemProlongar() {
         SessaoModel sessao = new SessaoModel();
+        sessao.setUsuario("admin");
         sessao.setIniciadaEm(AGORA.minusHours(2));
         sessao.setExpiraEm(AGORA.plusHours(6).plusNanos(900_000_000));
         when(repository.buscarValidaPorResumo(gerador.resumo("codigo"), AGORA)).thenReturn(Optional.of(sessao));
@@ -274,9 +299,7 @@ class SessaoServiceTest {
     @Test
     void outroAdministradorEntraComASuaSenhaEASessaoGuardaQuemEntrou() {
         String resumoYure = "$2b$12$" + "y".repeat(53);
-        service = new SessaoService(repository, controle, new SessaoValidation(),
-                new CredencialAdministrador("admin", RESUMO, "yure:" + resumoYure),
-                new SessaoPropriedades(null, null, null, null), codificador, gerador, RELOGIO);
+        when(contas.buscarPorUsuario("yure")).thenReturn(Optional.of(conta(2L, "yure", resumoYure, true)));
         when(codificador.matches(SENHA, resumoYure)).thenReturn(true);
 
         ResultadoEntrada.Aberta aberta = assertInstanceOf(ResultadoEntrada.Aberta.class,
@@ -286,6 +309,7 @@ class SessaoServiceTest {
         ArgumentCaptor<SessaoModel> gravada = ArgumentCaptor.forClass(SessaoModel.class);
         verify(repository).inserir(gravada.capture());
         assertEquals("yure", gravada.getValue().getUsuario());
+        assertEquals(2L, gravada.getValue().getContaId());
         verify(codificador, times(1)).matches(anyString(), anyString());
         verify(codificador, never()).matches(anyString(), org.mockito.ArgumentMatchers.eq(RESUMO));
     }
@@ -293,9 +317,7 @@ class SessaoServiceTest {
     @Test
     void senhaDeUmAdministradorNaoAbreAContaDoOutro() {
         String resumoYure = "$2b$12$" + "y".repeat(53);
-        service = new SessaoService(repository, controle, new SessaoValidation(),
-                new CredencialAdministrador("admin", RESUMO, "yure:" + resumoYure),
-                new SessaoPropriedades(null, null, null, null), codificador, gerador, RELOGIO);
+        when(contas.buscarPorUsuario("yure")).thenReturn(Optional.of(conta(2L, "yure", resumoYure, true)));
         lenient().when(codificador.matches(SENHA, RESUMO)).thenReturn(true);
 
         assertInstanceOf(ResultadoEntrada.Recusada.class, service.entrar(new EntradaRequest("yure", SENHA), null));
@@ -304,11 +326,61 @@ class SessaoServiceTest {
     }
 
     @Test
-    void sessaoAnteriorSemUsuarioEhDaContaPrincipal() {
-        SessaoModel antiga = new SessaoModel();
-        antiga.setExpiraEm(AGORA.plusHours(1));
-        when(repository.buscarValidaPorResumo(anyString(), any())).thenReturn(java.util.Optional.of(antiga));
+    void contaDesativadaComASenhaCertaERecusadaEContadaComOBcryptContraOResumoFicticio() {
+        String resumoAna = "$2y$12$" + "n".repeat(53);
+        when(contas.buscarPorUsuario("ana")).thenReturn(Optional.of(conta(3L, "ana", resumoAna, false)));
+        lenient().when(codificador.matches(SENHA, resumoAna)).thenReturn(true);
 
-        assertEquals(new SessaoDTO("admin", 3600), service.confirmar("codigo").orElseThrow());
+        assertInstanceOf(ResultadoEntrada.Recusada.class, service.entrar(new EntradaRequest("ana", SENHA), null));
+
+        verify(codificador, times(1)).matches(anyString(), anyString());
+        verify(codificador).matches(SENHA, RESUMO_FICTICIO);
+        verify(codificador, never()).matches(SENHA, resumoAna);
+        verify(controle).atualizar(1, null);
+        verify(repository, never()).inserir(any());
+    }
+
+    @Test
+    void contaInexistenteERecusadaEContadaComOBcryptContraOResumoFicticio() {
+        assertInstanceOf(ResultadoEntrada.Recusada.class, service.entrar(new EntradaRequest("ninguem", SENHA), null));
+
+        verify(contas).buscarPorUsuario("ninguem");
+        verify(codificador, times(1)).matches(anyString(), anyString());
+        verify(codificador).matches(SENHA, RESUMO_FICTICIO);
+        verify(controle).atualizar(1, null);
+        verify(repository, never()).inserir(any());
+    }
+
+    @Test
+    void resumoFicticioEGeradoUmaVezNaSubidaDeUmTextoAleatorio() {
+        ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
+        verify(codificador, times(1)).encode(texto.capture());
+        assertEquals(43, texto.getValue().length());
+    }
+
+    @Test
+    void sessaoAtivaDevolveAContaEASessao() {
+        SessaoModel sessao = new SessaoModel();
+        sessao.setId(9L);
+        sessao.setContaId(4L);
+        sessao.setUsuario("ana");
+        sessao.setExpiraEm(AGORA.plusHours(1));
+        when(repository.buscarValidaPorResumo(gerador.resumo("codigo"), AGORA)).thenReturn(Optional.of(sessao));
+
+        assertEquals(Optional.of(new SessaoAtiva(9L, 4L, "ana", 3600)), service.sessaoAtiva("codigo"));
+        assertTrue(service.sessaoAtiva(null).isEmpty());
+        assertTrue(service.sessaoAtiva("").isEmpty());
+    }
+
+    @Test
+    void confirmarDevolveOUsuarioAtualDaConta() {
+        SessaoModel sessao = new SessaoModel();
+        sessao.setId(9L);
+        sessao.setContaId(4L);
+        sessao.setUsuario("ana.souza");
+        sessao.setExpiraEm(AGORA.plusHours(1));
+        when(repository.buscarValidaPorResumo(anyString(), any())).thenReturn(Optional.of(sessao));
+
+        assertEquals(new SessaoDTO("ana.souza", 3600), service.confirmar("codigo").orElseThrow());
     }
 }

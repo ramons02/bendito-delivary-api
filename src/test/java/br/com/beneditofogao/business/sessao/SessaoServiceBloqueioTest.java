@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -14,6 +15,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import br.com.beneditofogao.business.sessao.IControleLoginRepository.ControleLogin;
+import br.com.beneditofogao.business.conta.IContaRepository;
 import br.com.beneditofogao.core.exceptions.FieldValidationException;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -23,6 +25,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,30 +48,41 @@ class SessaoServiceBloqueioTest {
     private static final String SENHA = "Senha-Certa-1";
     private static final EntradaRequest ERRADA = new EntradaRequest("admin", "errada");
     private static final EntradaRequest CERTA = new EntradaRequest("admin", SENHA);
+    private static final String RESUMO_FICTICIO = "$2a$10$" + "f".repeat(53);
 
     @Mock ISessaoRepository repository;
     @Mock IControleLoginRepository controle;
     @Mock PasswordEncoder codificador;
+    @Mock IContaRepository contas;
 
     private SessaoService service;
     private ListAppender<ILoggingEvent> logs;
 
     @BeforeEach
     void preparar() {
+        lenient().when(codificador.encode(anyString())).thenReturn(RESUMO_FICTICIO);
+        lenient().when(contas.buscarPorUsuario("admin"))
+                .thenReturn(Optional.of(SessaoServiceTest.conta(1L, "admin", RESUMO, true)));
         service = servicoCom(new SessaoPropriedades(null, null, null, null));
         logs = new ListAppender<>();
         logs.start();
-        ((Logger) LoggerFactory.getLogger(SessaoService.class)).addAppender(logs);
+        logDoModulo().addAppender(logs);
     }
 
     @AfterEach
     void soltarLogs() {
-        ((Logger) LoggerFactory.getLogger(SessaoService.class)).detachAppender(logs);
+        logDoModulo().detachAppender(logs);
+    }
+
+    /** Log do módulo da sessão: o serviço e o controle de tentativas. */
+    private static Logger logDoModulo() {
+        return (Logger) LoggerFactory.getLogger(SessaoService.class.getPackageName());
     }
 
     private SessaoService servicoCom(SessaoPropriedades propriedades) {
-        return new SessaoService(repository, controle, new SessaoValidation(),
-                new CredencialAdministrador("admin", RESUMO), propriedades, codificador, new GeradorToken(), RELOGIO);
+        return new SessaoService(repository, controle, new SessaoValidation(), contas,
+                new ControleTentativas(controle, propriedades), propriedades, codificador, new GeradorToken(),
+                RELOGIO);
     }
 
     private List<String> mensagensDeLog() {
@@ -168,7 +182,8 @@ class SessaoServiceBloqueioTest {
         assertThrows(FieldValidationException.class, () -> service.entrar(new EntradaRequest(" ", SENHA), null));
         assertThrows(FieldValidationException.class, () -> service.entrar(new EntradaRequest("admin", ""), null));
 
-        verifyNoInteractions(controle, codificador, repository);
+        verify(codificador, never()).matches(anyString(), anyString());
+        verifyNoInteractions(controle, repository, contas);
     }
 
     @Test
