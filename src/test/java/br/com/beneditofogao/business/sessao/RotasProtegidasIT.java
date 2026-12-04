@@ -2,6 +2,7 @@ package br.com.beneditofogao.business.sessao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import br.com.beneditofogao.core.AbstractIntegrationTest;
 import java.time.OffsetDateTime;
@@ -26,7 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Cenário 11 do guia rápido: todas as rotas da tabela do plano da HU-013 (specs 001 a
- * 011), as do cardápio (spec 014) e as do pedido (specs 015, 016 e 017) recusam com {@code 401} sem sessão válida, antes de qualquer
+ * 011), as do cardápio (spec 014), as do pedido (specs 015, 016 e 017) e as das contas (spec 024) recusam com {@code 401} sem sessão válida, antes de qualquer
  * outra verificação e sem ler nem gravar nada. Rota nova de outra spec acrescenta a
  * linha em {@link #rotas()}.
  */
@@ -78,7 +79,14 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
                 new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/pedidos/{pedido}", null),
                 new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/pedidos", null),
                 new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/pedidos/{pedido}/cancelamento", null),
-                new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/itens-vendidos", null));
+                new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/itens-vendidos", null),
+                new Rota(HttpMethod.GET, "/api/v1/contas", null),
+                new Rota(HttpMethod.POST, "/api/v1/contas", "{}"),
+                new Rota(HttpMethod.PUT, "/api/v1/contas/999999/senha", "{}"),
+                new Rota(HttpMethod.POST, "/api/v1/contas/999999/desativacao", null),
+                new Rota(HttpMethod.POST, "/api/v1/contas/999999/reativacao", null),
+                new Rota(HttpMethod.PUT, "/api/v1/minha-conta/senha", "{}"),
+                new Rota(HttpMethod.PUT, "/api/v1/minha-conta/usuario", "{}"));
     }
 
     private Long dia;
@@ -133,7 +141,10 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
         return cliente.exchange(url(caminho), rota.metodo(), new HttpEntity<>(enviado, cabecalhos), String.class);
     }
 
-    /** Fotografia completa das tabelas do caixa, do cardápio e dos pedidos, para provar que nada foi gravado. */
+    /**
+     * Fotografia completa das tabelas do caixa, do cardápio, dos pedidos, das contas e do controle
+     * de tentativas, para provar que nada foi gravado.
+     */
     private List<Map<String, Object>> fotografia() {
         List<Map<String, Object>> linhas = new ArrayList<>();
         linhas.addAll(jdbc.queryForList("SELECT * FROM dia ORDER BY id"));
@@ -141,6 +152,8 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
         linhas.addAll(jdbc.queryForList("SELECT * FROM item_cardapio ORDER BY id"));
         linhas.addAll(jdbc.queryForList("SELECT * FROM pedido ORDER BY id"));
         linhas.addAll(jdbc.queryForList("SELECT * FROM item_pedido ORDER BY id"));
+        linhas.addAll(jdbc.queryForList("SELECT * FROM conta_admin ORDER BY id"));
+        linhas.addAll(jdbc.queryForList("SELECT * FROM controle_login"));
         return linhas;
     }
 
@@ -320,6 +333,46 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
         assertEquals(404, chamar(restTemplate, diaInvalido, null).getStatusCode().value());
         assertEquals(404, chamar(restTemplate, diaInexistente, null).getStatusCode().value());
         assertEquals(200, chamar(restTemplate, relacao, null).getStatusCode().value());
+    }
+
+    @Test
+    void contasSemSessaoRecebem401AntesDoCorpoEDoFormatoDoId() {
+        List<Rota> rotas = List.of(
+                new Rota(HttpMethod.POST, "/api/v1/contas", null),
+                new Rota(HttpMethod.PUT, "/api/v1/contas/abc/senha", null),
+                new Rota(HttpMethod.POST, "/api/v1/contas/abc/desativacao", null),
+                new Rota(HttpMethod.POST, "/api/v1/contas/abc/reativacao", null),
+                new Rota(HttpMethod.PUT, "/api/v1/minha-conta/senha", null),
+                new Rota(HttpMethod.PUT, "/api/v1/minha-conta/usuario", null));
+        List<Map<String, Object>> antes = fotografia();
+
+        for (Rota rota : rotas) {
+            assertEquals(401, chamar(restTemplateSemSessao(), rota, "{isto não é json").getStatusCode().value(),
+                    rota.toString());
+            assertEquals(401, chamar(restTemplateSemSessao(), rota, "{}").getStatusCode().value(), rota.toString());
+        }
+        assertEquals(antes, fotografia());
+
+        assertEquals(400, chamar(restTemplate, rotas.get(0), "{isto não é json").getStatusCode().value());
+        for (Rota rota : rotas.subList(1, 4)) {
+            assertEquals(404, chamar(restTemplate, rota, "{}").getStatusCode().value(), rota.toString());
+        }
+        assertEquals(400, chamar(restTemplate, rotas.get(4), "{isto não é json").getStatusCode().value());
+        assertEquals(400, chamar(restTemplate, rotas.get(5), "{}").getStatusCode().value());
+        assertEquals(antes, fotografia());
+    }
+
+    @Test
+    void contasComSessaoEPedidoIncompletoNaoMudamContaNemContamTentativa() {
+        List<Map<String, Object>> antes = fotografia();
+
+        rotas().filter(r -> r.caminho().startsWith("/api/v1/contas") || r.caminho().startsWith("/api/v1/minha-conta"))
+                .forEach(rota -> {
+                    int situacao = chamar(restTemplate, rota, rota.corpo()).getStatusCode().value();
+                    assertTrue(situacao == 200 || situacao == 400 || situacao == 404, rota + " " + situacao);
+                });
+
+        assertEquals(antes, fotografia());
     }
 
     @Test
