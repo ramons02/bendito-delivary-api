@@ -211,6 +211,29 @@ class ExportacaoCsvMapperTest {
     }
 
     @Test
+    void blocoDeItensVendidosNaOrdemDaRelacaoComONomeProtegido() {
+        List<ItemVendidoDetalheDTO> itens = List.of(
+                new ItemVendidoDetalheDTO("Marmita grande", 3, "84.00"),
+                new ItemVendidoDetalheDTO("açaí", 1, "12.00"),
+                new ItemVendidoDetalheDTO("Acerola; \"gelada\"", 1, "7.50"),
+                new ItemVendidoDetalheDTO("+Suco", 1, "8.00"));
+
+        String csv = mapper.montarDetalhe(diaOnze(), totais("320.00", "40.00", "30.00"),
+                new FechamentoValores(v("50.00"), v("236.00"), v("231.00"), v("-5.00")), itens,
+                movimentacoesDoCenario7());
+
+        assertEquals(BOM + RESUMO_DO_CENARIO_7
+                + "Itens vendidos" + CRLF
+                + "Item;Quantidade;Valor" + CRLF
+                + "\"Marmita grande\";3;84,00" + CRLF
+                + "\"açaí\";1;12,00" + CRLF
+                + "\"Acerola; \"\"gelada\"\"\";1;7,50" + CRLF
+                + "\"'+Suco\";1;8,00" + CRLF
+                + CRLF
+                + MOVIMENTACOES_DO_CENARIO_7, csv);
+    }
+
+    @Test
     void detalheDeDiaSemConferenciaTemOsValoresDoFechamentoVazios() {
         String csv = mapper.montarDetalhe(diaOnze(), totais("100.00", "120.50", "0.00"),
                 FechamentoValores.semConferencia(), List.of(), List.of());

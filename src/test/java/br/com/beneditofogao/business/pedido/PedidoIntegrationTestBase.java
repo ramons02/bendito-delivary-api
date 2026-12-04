@@ -6,6 +6,9 @@ import br.com.beneditofogao.business.dia.DiaDTO;
 import br.com.beneditofogao.business.dia.EncerramentoDiaDTO;
 import br.com.beneditofogao.business.dia.FechamentoTesteApoio;
 import br.com.beneditofogao.core.AbstractIntegrationTest;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -147,6 +150,41 @@ abstract class PedidoIntegrationTestBase extends AbstractIntegrationTest {
     protected OffsetDateTime estornadoEm(Long lancamentoId) {
         return jdbc.queryForObject("SELECT estornado_em FROM lancamento WHERE id = ?", OffsetDateTime.class,
                 lancamentoId);
+    }
+
+    /** Relação de itens vendidos do dia; o identificador vai codificado, para aceitar espaço e outros alfabetos. */
+    protected ResponseEntity<Map> itensVendidos(Object diaId) {
+        String codificado = URLEncoder.encode(String.valueOf(diaId), StandardCharsets.UTF_8).replace("+", "%20");
+        return restTemplate.getForEntity(URI.create(url("/api/v1/dias/" + codificado + "/itens-vendidos")),
+                Map.class);
+    }
+
+    /** Uma linha esperada da relação, no formato da resposta. */
+    protected static Map<String, Object> linha(String nome, int quantidade, String valor) {
+        Map<String, Object> linha = new LinkedHashMap<>();
+        linha.put("nome", nome);
+        linha.put("quantidade", quantidade);
+        linha.put("valor", valor);
+        return linha;
+    }
+
+    /** Confere o corpo inteiro da relação: o dia, as linhas na ordem e o total. */
+    protected void assertRelacao(Long diaId, ResponseEntity<Map> resposta, int quantidadeTotal, String valorTotal,
+                                 List<Map<String, Object>> linhas) {
+        assertEquals(200, resposta.getStatusCode().value(), String.valueOf(resposta.getBody()));
+        assertEquals(diaId, ((Number) resposta.getBody().get("diaId")).longValue());
+        assertEquals(linhas, resposta.getBody().get("itens"));
+        assertEquals(Map.of("quantidade", quantidadeTotal, "valor", valorTotal), resposta.getBody().get("total"));
+    }
+
+    /** Venda lançada direto na aba de vendas, sem pedido. */
+    protected ResponseEntity<Map> vendaSemPedido(Long diaId, String valor) {
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("tipo", "VENDA");
+        corpo.put("valor", valor);
+        corpo.put("canal", "WHATSAPP_BALCAO");
+        corpo.put("formaPagamento", "PIX");
+        return restTemplate.postForEntity(url("/api/v1/dias/" + diaId + "/lancamentos"), json(corpo), Map.class);
     }
 
     @SuppressWarnings("unchecked")
