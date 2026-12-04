@@ -7,6 +7,8 @@ package br.com.beneditofogao.business.sessao;
 public final class MensagensSessao {
 
     public static final String CREDENCIAIS_OBRIGATORIAS = "Informe o usuário e a senha.";
+    /** Corpo da entrada ausente ou que não é JSON legível: não é campo em branco. */
+    public static final String CORPO_INVALIDO = "Não foi possível ler o pedido de entrada.";
     public static final String CREDENCIAIS_INVALIDAS = "Usuário ou senha incorretos.";
     public static final String LOGIN_BLOQUEADO = "Muitas tentativas erradas. Tente de novo em instantes.";
     public static final String NAO_AUTENTICADO = "Faça o login para continuar.";

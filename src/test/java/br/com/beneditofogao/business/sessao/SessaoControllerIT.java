@@ -187,6 +187,10 @@ class SessaoControllerIT extends AbstractIntegrationTest {
             assertEquals(400, resposta.getStatusCode().value());
             assertNull(resposta.getHeaders().getFirst(HttpHeaders.SET_COOKIE));
         }
+        // Corpo ausente é usuário e senha ausentes; corpo que não se lê tem mensagem própria.
+        assertEquals("[usuario] " + MensagensSessao.CREDENCIAIS_OBRIGATORIAS, vazio.getBody().get("message"));
+        assertEquals(MensagensSessao.CORPO_INVALIDO, ilegivel.getBody().get("message"));
+        assertEquals(MensagensSessao.CORPO_INVALIDO, textoPuro.getBody().get("message"));
         assertEquals(0, falhasSeguidas());
         assertEquals(antes, sessoes());
     }
