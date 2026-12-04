@@ -73,14 +73,13 @@ public class SessaoController {
     }
 
     /**
-     * Corpo que não é JSON legível: recusado como usuário em branco, sem contar
-     * tentativa e sem abrir sessão, em vez de virar erro interno.
+     * Corpo ausente ou que não é JSON legível: recusado com mensagem própria, sem
+     * contar tentativa e sem abrir sessão, em vez de virar erro interno.
      */
     @ExceptionHandler({HttpMessageNotReadableException.class, HttpMediaTypeNotSupportedException.class})
     public ResponseEntity<ErrorResponse> corpoIlegivel(Exception e) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse("[" + SessaoValidation.CAMPO_USUARIO + "] "
-                        + MensagensSessao.CREDENCIAIS_OBRIGATORIAS, Severity.WARNING, 400));
+                .body(new ErrorResponse(MensagensSessao.CORPO_INVALIDO, Severity.WARNING, 400));
     }
 
     private ResponseCookie cookie(String valor, long segundos) {

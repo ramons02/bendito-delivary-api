@@ -88,6 +88,7 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 
 ### Corrigido
 * Método não permitido numa rota (por exemplo `POST` em `/api/v1/dias/encerrados` ou `DELETE` no resumo) responde `405` com o cabeçalho `Allow` e a mensagem "Método não permitido neste endereço.", e endereço inexistente responde `404` com "Endereço não encontrado.". Antes os dois respondiam `500` e eram registrados no log como erro interno.
+* A entrada do administrador com corpo que não é JSON legível passa a responder `400` com `Não foi possível ler o pedido de entrada.`, em vez de `[usuario] Informe o usuário e a senha.`, que dava a entender campo em branco. Corpo ausente continua tratado como usuário e senha ausentes.
 
 ## v0.1.0 (2026-11-30)
 
