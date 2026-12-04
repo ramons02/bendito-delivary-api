@@ -23,16 +23,16 @@ public class SessaoRepositoryImpl implements ISessaoRepository {
     @Override
     public Long inserir(SessaoModel sessao) {
         return jdbc.queryForObject("""
-                INSERT INTO sessao_admin (token_resumo, iniciada_em, expira_em, data_hora_criacao, ativo)
-                VALUES (?, ?, ?, now(), true)
+                INSERT INTO sessao_admin (token_resumo, usuario, iniciada_em, expira_em, data_hora_criacao, ativo)
+                VALUES (?, ?, ?, ?, now(), true)
                 RETURNING id
-                """, Long.class, sessao.getTokenResumo(), sessao.getIniciadaEm(), sessao.getExpiraEm());
+                """, Long.class, sessao.getTokenResumo(), sessao.getUsuario(), sessao.getIniciadaEm(), sessao.getExpiraEm());
     }
 
     @Override
     public Optional<SessaoModel> buscarValidaPorResumo(String resumo, OffsetDateTime agora) {
         return jdbc.query("""
-                SELECT id, token_resumo, iniciada_em, expira_em, encerrada_em, data_hora_criacao, ativo
+                SELECT id, token_resumo, usuario, iniciada_em, expira_em, encerrada_em, data_hora_criacao, ativo
                   FROM sessao_admin
                  WHERE token_resumo = ?
                    AND encerrada_em IS NULL
@@ -56,6 +56,7 @@ public class SessaoRepositoryImpl implements ISessaoRepository {
             SessaoModel m = new SessaoModel();
             m.setId(rs.getLong("id"));
             m.setTokenResumo(rs.getString("token_resumo"));
+            m.setUsuario(rs.getString("usuario"));
             m.setIniciadaEm(noFuso(rs.getObject("iniciada_em", OffsetDateTime.class)));
             m.setExpiraEm(noFuso(rs.getObject("expira_em", OffsetDateTime.class)));
             m.setEncerradaEm(noFuso(rs.getObject("encerrada_em", OffsetDateTime.class)));

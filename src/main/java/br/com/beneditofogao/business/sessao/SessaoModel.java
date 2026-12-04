@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 public class SessaoModel extends BaseModel {
 
     private String tokenResumo;
+    private String usuario;
     private OffsetDateTime iniciadaEm;
     private OffsetDateTime expiraEm;
     private OffsetDateTime encerradaEm;
@@ -17,6 +18,15 @@ public class SessaoModel extends BaseModel {
 
     public void setTokenResumo(String tokenResumo) {
         this.tokenResumo = tokenResumo;
+    }
+
+    /** Usuário que abriu a sessão; nulo nas sessões anteriores à V14. */
+    public String getUsuario() {
+        return usuario;
+    }
+
+    public void setUsuario(String usuario) {
+        this.usuario = usuario;
     }
 
     public OffsetDateTime getIniciadaEm() {

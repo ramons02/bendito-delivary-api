@@ -1,7 +1,6 @@
 package br.com.beneditofogao.business.sessao;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -65,7 +64,8 @@ public class SessaoService implements ISessaoService {
         if (bloqueadoAte != null && bloqueadoAte.isAfter(agora)) {
             return new ResultadoEntrada.Bloqueada(segundosAte(agora, bloqueadoAte));
         }
-        if (!credencialConfere(entrada.usuario(), entrada.senha())) {
+        Optional<CredencialAdministrador.Conta> conta = contaQueConfere(entrada.usuario(), entrada.senha());
+        if (conta.isEmpty()) {
             log.warn(MensagensSessao.LOG_TENTATIVA_RECUSADA);
             int falhas = controle.falhasSeguidas() + 1;
             if (falhas < propriedades.maxTentativas()) {
@@ -84,6 +84,7 @@ public class SessaoService implements ISessaoService {
         String codigo = gerador.novoCodigo();
         SessaoModel sessao = new SessaoModel();
         sessao.setTokenResumo(gerador.resumo(codigo));
+        sessao.setUsuario(conta.get().usuario());
         sessao.setIniciadaEm(agora);
         sessao.setExpiraEm(agora.plusHours(propriedades.duracaoHoras()));
         repository.inserir(sessao);
@@ -112,18 +113,23 @@ public class SessaoService implements ISessaoService {
         }
     }
 
-    private boolean credencialConfere(String usuarioDigitado, String senha) {
+    /**
+     * A conta cujo usuário e senha conferem. O BCrypt roda uma única vez por tentativa: com o
+     * resumo da conta do usuário digitado, ou com o da conta principal quando o usuário não
+     * existe ou passa dos limites, para o tempo não revelar o que falhou.
+     */
+    private Optional<CredencialAdministrador.Conta> contaQueConfere(String usuarioDigitado, String senha) {
         String usuario = usuarioDigitado.strip().toLowerCase(Locale.ROOT);
         boolean dentroDosLimites = usuario.length() <= CredencialAdministrador.USUARIO_MAXIMO
                 && senha.getBytes(StandardCharsets.UTF_8).length <= SENHA_MAXIMA_BYTES;
         if (!dentroDosLimites) {
             codificador.matches(COMPARACAO_FIXA, credencial.senhaResumo());
-            return false;
+            return Optional.empty();
         }
-        boolean senhaConfere = codificador.matches(senha, credencial.senhaResumo());
-        boolean usuarioConfere = MessageDigest.isEqual(usuario.getBytes(StandardCharsets.UTF_8),
-                credencial.usuario().getBytes(StandardCharsets.UTF_8));
-        return senhaConfere && usuarioConfere;
+        Optional<CredencialAdministrador.Conta> conta = credencial.buscar(usuario);
+        boolean senhaConfere = codificador.matches(senha,
+                conta.map(CredencialAdministrador.Conta::senhaResumo).orElse(credencial.senhaResumo()));
+        return senhaConfere ? conta : Optional.empty();
     }
 
     /** Segundos inteiros até o fim do bloqueio, arredondados para cima, no mínimo 1. */
@@ -135,6 +141,7 @@ public class SessaoService implements ISessaoService {
 
     private SessaoDTO dto(SessaoModel sessao, OffsetDateTime agora) {
         long segundos = Duration.between(agora, sessao.getExpiraEm()).getSeconds();
-        return new SessaoDTO(credencial.usuario(), Math.max(segundos, 0));
+        String usuario = sessao.getUsuario() != null ? sessao.getUsuario() : credencial.usuario();
+        return new SessaoDTO(usuario, Math.max(segundos, 0));
     }
 }

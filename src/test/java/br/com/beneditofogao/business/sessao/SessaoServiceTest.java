@@ -270,4 +270,45 @@ class SessaoServiceTest {
         assertFalse(entrar.getAnnotation(Transactional.class).readOnly());
         assertFalse(sair.getAnnotation(Transactional.class).readOnly());
     }
+
+    @Test
+    void outroAdministradorEntraComASuaSenhaEASessaoGuardaQuemEntrou() {
+        String resumoYure = "$2b$12$" + "y".repeat(53);
+        service = new SessaoService(repository, controle, new SessaoValidation(),
+                new CredencialAdministrador("admin", RESUMO, "yure:" + resumoYure),
+                new SessaoPropriedades(null, null, null, null), codificador, gerador, RELOGIO);
+        when(codificador.matches(SENHA, resumoYure)).thenReturn(true);
+
+        ResultadoEntrada.Aberta aberta = assertInstanceOf(ResultadoEntrada.Aberta.class,
+                service.entrar(new EntradaRequest(" Yure ", SENHA), null));
+
+        assertEquals(new SessaoDTO("yure", 28800), aberta.sessao());
+        ArgumentCaptor<SessaoModel> gravada = ArgumentCaptor.forClass(SessaoModel.class);
+        verify(repository).inserir(gravada.capture());
+        assertEquals("yure", gravada.getValue().getUsuario());
+        verify(codificador, times(1)).matches(anyString(), anyString());
+        verify(codificador, never()).matches(anyString(), org.mockito.ArgumentMatchers.eq(RESUMO));
+    }
+
+    @Test
+    void senhaDeUmAdministradorNaoAbreAContaDoOutro() {
+        String resumoYure = "$2b$12$" + "y".repeat(53);
+        service = new SessaoService(repository, controle, new SessaoValidation(),
+                new CredencialAdministrador("admin", RESUMO, "yure:" + resumoYure),
+                new SessaoPropriedades(null, null, null, null), codificador, gerador, RELOGIO);
+        lenient().when(codificador.matches(SENHA, RESUMO)).thenReturn(true);
+
+        assertInstanceOf(ResultadoEntrada.Recusada.class, service.entrar(new EntradaRequest("yure", SENHA), null));
+        verify(codificador, times(1)).matches(SENHA, resumoYure);
+        verify(repository, never()).inserir(any());
+    }
+
+    @Test
+    void sessaoAnteriorSemUsuarioEhDaContaPrincipal() {
+        SessaoModel antiga = new SessaoModel();
+        antiga.setExpiraEm(AGORA.plusHours(1));
+        when(repository.buscarValidaPorResumo(anyString(), any())).thenReturn(java.util.Optional.of(antiga));
+
+        assertEquals(new SessaoDTO("admin", 3600), service.confirmar("codigo").orElseThrow());
+    }
 }
