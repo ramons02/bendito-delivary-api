@@ -67,6 +67,11 @@ public class ItemCardapioRepositoryImpl extends AbstractRepository<ItemCardapioM
                 """, Boolean.class, nome, idIgnorado, idIgnorado));
     }
 
+    @Override
+    public void definirAtivo(Long id, boolean ativo) {
+        jdbc.update("UPDATE item_cardapio SET ativo = ? WHERE id = ?", ativo, id);
+    }
+
     /** Grava só o nome e o preço: a situação do item não muda na alteração. */
     @Override
     public void atualizar(ItemCardapioModel item) {

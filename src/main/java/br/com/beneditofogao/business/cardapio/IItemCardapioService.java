@@ -18,4 +18,10 @@ public interface IItemCardapioService {
 
     /** Grava só o nome e o preço; a situação do item não muda. */
     ItemCardapioDTO atualizar(String id, ItemCardapioEntrada entrada);
+
+    /** Deixa o item inativo; repetir não é erro. */
+    ItemCardapioDTO inativar(String id);
+
+    /** Deixa o item ativo; repetir não é erro. */
+    ItemCardapioDTO reativar(String id);
 }
