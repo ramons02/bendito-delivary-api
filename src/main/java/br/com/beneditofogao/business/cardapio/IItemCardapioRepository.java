@@ -10,4 +10,7 @@ public interface IItemCardapioRepository extends IGenericRepository<ItemCardapio
      * {@code idIgnorado} não conta; {@code null} confere todos.
      */
     boolean existeNomeIgual(String nome, Long idIgnorado);
+
+    /** Deixa o item com a situação pedida, mesmo que ele já esteja assim. */
+    void definirAtivo(Long id, boolean ativo);
 }

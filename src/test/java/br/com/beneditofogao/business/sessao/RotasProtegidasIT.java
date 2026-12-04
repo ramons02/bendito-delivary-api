@@ -66,7 +66,9 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
                 new Rota(HttpMethod.GET, "/api/v1/itens-cardapio?inativos=true", null),
                 new Rota(HttpMethod.GET, "/api/v1/itens-cardapio/{item}", null),
                 new Rota(HttpMethod.POST, "/api/v1/itens-cardapio", item),
-                new Rota(HttpMethod.PUT, "/api/v1/itens-cardapio/{item}", item));
+                new Rota(HttpMethod.PUT, "/api/v1/itens-cardapio/{item}", item),
+                new Rota(HttpMethod.PATCH, "/api/v1/itens-cardapio/{item}/inativar", null),
+                new Rota(HttpMethod.PATCH, "/api/v1/itens-cardapio/{item}/reativar", null));
     }
 
     private Long dia;
@@ -191,6 +193,8 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
         Rota relacao = new Rota(HttpMethod.GET, "/api/v1/itens-cardapio?inativos=talvez", null);
         Rota consulta = new Rota(HttpMethod.GET, "/api/v1/itens-cardapio/abc", null);
         Rota alteracao = new Rota(HttpMethod.PUT, "/api/v1/itens-cardapio/abc", null);
+        Rota inativar = new Rota(HttpMethod.PATCH, "/api/v1/itens-cardapio/abc/inativar", null);
+        Rota reativar = new Rota(HttpMethod.PATCH, "/api/v1/itens-cardapio/abc/reativar", null);
         List<Map<String, Object>> antes = fotografia();
 
         assertEquals(401, chamar(restTemplateSemSessao(), cadastro, "{\"nome\":\"\",\"preco\":\"abc\"}")
@@ -200,11 +204,15 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
         assertEquals(401, chamar(restTemplateSemSessao(), alteracao, "{\"nome\":\"\"}").getStatusCode().value());
         assertEquals(401, chamar(restTemplateSemSessao(), alteracao, "{\"nome\":\"Item\",\"preco\":\"1.00\"}")
                 .getStatusCode().value());
+        assertEquals(401, chamar(restTemplateSemSessao(), inativar, null).getStatusCode().value());
+        assertEquals(401, chamar(restTemplateSemSessao(), reativar, null).getStatusCode().value());
         assertEquals(antes, fotografia());
 
         assertEquals(400, chamar(restTemplate, cadastro, "{\"nome\":\"\",\"preco\":\"abc\"}")
                 .getStatusCode().value());
         assertEquals(400, chamar(restTemplate, relacao, null).getStatusCode().value());
+        assertEquals(404, chamar(restTemplate, inativar, null).getStatusCode().value());
+        assertEquals(404, chamar(restTemplate, reativar, null).getStatusCode().value());
         assertEquals(404, chamar(restTemplate, consulta, null).getStatusCode().value());
         assertEquals(400, chamar(restTemplate, alteracao, "{\"nome\":\"\"}").getStatusCode().value());
         assertEquals(404, chamar(restTemplate, alteracao, "{\"nome\":\"Item\",\"preco\":\"1.00\"}")

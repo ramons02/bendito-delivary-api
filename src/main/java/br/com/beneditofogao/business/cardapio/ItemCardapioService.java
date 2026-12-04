@@ -13,7 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Regras do cardápio. Ordem do cadastro: normalizar, validar os campos, conferir o nome
  * repetido e gravar. Ordem da alteração: normalizar, validar os campos, conferir o
  * identificador e a existência, conferir o nome repetido sem o próprio item e gravar.
- * Cada ponto de entrada abre a própria transação.
+ * Inativar e reativar conferem o identificador e a existência e gravam a situação pedida,
+ * sem depender da situação anterior. Cada ponto de entrada abre a própria transação.
  */
 @Service("businessItemCardapioService")
 public class ItemCardapioService extends GenericService<ItemCardapioModel, ItemCardapioDTO, IItemCardapioRepository>
@@ -82,6 +83,24 @@ public class ItemCardapioService extends GenericService<ItemCardapioModel, ItemC
             throw traduzirDuplicidade(e);
         }
         return mapper.toDto(repository.buscarPorId(atual.getId()).orElseThrow(ItemCardapioNaoEncontradoException::new));
+    }
+
+    @Override
+    @Transactional
+    public ItemCardapioDTO inativar(String id) {
+        return definirAtivo(id, false);
+    }
+
+    @Override
+    @Transactional
+    public ItemCardapioDTO reativar(String id) {
+        return definirAtivo(id, true);
+    }
+
+    private ItemCardapioDTO definirAtivo(String id, boolean ativo) {
+        Long existente = existente(id).getId();
+        repository.definirAtivo(existente, ativo);
+        return mapper.toDto(repository.buscarPorId(existente).orElseThrow(ItemCardapioNaoEncontradoException::new));
     }
 
     /** Item existente pelo identificador do caminho, ou a recusa fixa de não encontrado. */

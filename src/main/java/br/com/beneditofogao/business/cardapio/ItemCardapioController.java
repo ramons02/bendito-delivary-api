@@ -4,6 +4,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -46,5 +47,17 @@ public class ItemCardapioController {
     public ResponseEntity<ItemCardapioDTO> atualizar(
             @PathVariable String id, @RequestBody(required = false) ItemCardapioEntrada entrada) {
         return ResponseEntity.ok(service.atualizar(id, entrada));
+    }
+
+    /** Sem corpo: um corpo enviado é ignorado. */
+    @PatchMapping("/{id}/inativar")
+    public ResponseEntity<ItemCardapioDTO> inativar(@PathVariable String id) {
+        return ResponseEntity.ok(service.inativar(id));
+    }
+
+    /** Sem corpo: um corpo enviado é ignorado. */
+    @PatchMapping("/{id}/reativar")
+    public ResponseEntity<ItemCardapioDTO> reativar(@PathVariable String id) {
+        return ResponseEntity.ok(service.reativar(id));
     }
 }
