@@ -1,11 +1,13 @@
 package br.com.beneditofogao.core.exceptions;
 
 import br.com.beneditofogao.core.controllers.response.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -15,6 +17,9 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** Recusa do corpo que não é JSON legível nas rotas sem tratador próprio. */
+    public static final String CORPO_ILEGIVEL = "Não foi possível ler os dados enviados.";
 
     @ExceptionHandler(NegocioException.class)
     public ResponseEntity<ApiResponse<Void>> handleNegocio(NegocioException e) {
@@ -58,6 +63,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleEnderecoInexistente(NoResourceFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.erro("Endereço não encontrado."));
+    }
+
+    /**
+     * Corpo que não é JSON legível, ou com campo de tipo errado, nas rotas que não têm
+     * tratador próprio (a entrada, as contas e a marca têm). Responde {@code 400} em vez
+     * de cair no erro interno. O log fica em uma linha, sem a pilha e sem o conteúdo do
+     * corpo, que a mensagem da exceção pode repetir.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleCorpoIlegivel(HttpMessageNotReadableException e,
+                                                                 HttpServletRequest request) {
+        log.warn("Corpo ilegível recusado em {} {}", request.getMethod(), request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiResponse.erro(CORPO_ILEGIVEL));
     }
 
     @ExceptionHandler(Exception.class)
