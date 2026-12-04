@@ -193,6 +193,7 @@ class ExportacaoDetalheIT extends ExportacaoIntegrationTestBase {
             for (String metodo : List.of("POST", "PUT", "PATCH", "DELETE")) {
                 HttpRequest pedido = HttpRequest.newBuilder(URI.create(endereco))
                         .header("Content-Type", "application/json")
+                        .header("Cookie", cabecalhoCookieSessao())
                         .method(metodo, HttpRequest.BodyPublishers.ofString("{\"valorContado\":\"0\"}"))
                         .build();
                 HttpResponse<String> resposta = cliente.send(pedido, HttpResponse.BodyHandlers.ofString());

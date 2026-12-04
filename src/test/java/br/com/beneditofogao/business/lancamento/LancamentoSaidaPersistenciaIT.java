@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import br.com.beneditofogao.business.dia.DiaDTO;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 
 class LancamentoSaidaPersistenciaIT extends LancamentoIntegrationTestBase {
@@ -17,8 +16,8 @@ class LancamentoSaidaPersistenciaIT extends LancamentoIntegrationTestBase {
         var resposta = registrar(dia.getId(), saidaValida());
         assertEquals(HttpStatus.CREATED, resposta.getStatusCode());
 
-        // Um cliente novo, sem estado da requisição anterior, lê o mesmo banco.
-        DiaDTO depois = new TestRestTemplate().getForEntity(url(ATUAL), DiaDTO.class).getBody();
+        // Um cliente novo, sem estado da requisição anterior e com a mesma sessão, lê o mesmo banco.
+        DiaDTO depois = comCookie(codigoSessao).getForEntity(url(ATUAL), DiaDTO.class).getBody();
 
         assertNotNull(depois);
         assertEquals(dia.getId(), depois.getId());

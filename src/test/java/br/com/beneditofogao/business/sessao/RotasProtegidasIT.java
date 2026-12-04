@@ -1,0 +1,198 @@
+package br.com.beneditofogao.business.sessao;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+
+import br.com.beneditofogao.core.AbstractIntegrationTest;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Cenário 11 do guia rápido: todas as rotas da tabela do plano da HU-013 (specs 001 a
+ * 011 e o cardápio atual) recusam com {@code 401} sem sessão válida, antes de qualquer
+ * outra verificação e sem ler nem gravar nada. Rota nova de outra spec acrescenta a
+ * linha em {@link #rotas()}.
+ */
+class RotasProtegidasIT extends AbstractIntegrationTest {
+
+    private static final String NAO_AUTENTICADO = "Faça o login para continuar.";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    /** Rota com o método, o caminho (com {@code {dia}}, {@code {lancamento}} e {@code {item}}) e o corpo. */
+    record Rota(HttpMethod metodo, String caminho, String corpo) {
+        @Override
+        public String toString() {
+            return metodo + " " + caminho;
+        }
+    }
+
+    static Stream<Rota> rotas() {
+        String venda = "{\"tipo\":\"VENDA\",\"valor\":\"10.00\",\"canal\":\"WHATSAPP_BALCAO\","
+                + "\"formaPagamento\":\"PIX\"}";
+        String fechamento = "{\"diaId\":\"{dia}\",\"valorContado\":\"0\",\"valorEsperado\":\"0.00\"}";
+        String item = "{\"nome\":\"Marmita protegida\",\"preco\":\"20.00\"}";
+        return Stream.of(
+                new Rota(HttpMethod.GET, "/api/v1/dias/atual", null),
+                new Rota(HttpMethod.POST, "/api/v1/dias/atual/encerrar", fechamento),
+                new Rota(HttpMethod.GET, "/api/v1/dias/encerrados", null),
+                new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/lancamentos", venda),
+                new Rota(HttpMethod.GET, "/api/v1/dias/atual/resumo", null),
+                new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/resumo", null),
+                new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/lancamentos", null),
+                new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/lancamentos/{lancamento}/estorno", null),
+                new Rota(HttpMethod.POST, "/api/v1/dias/atual/conferir", fechamento),
+                new Rota(HttpMethod.GET, "/api/v1/dias/atual/detalhe", null),
+                new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/detalhe", null),
+                new Rota(HttpMethod.GET, "/api/v1/dias/encerrados/exportacao", null),
+                new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/exportacao", null),
+                new Rota(HttpMethod.GET, "/api/itens-cardapio", null),
+                new Rota(HttpMethod.POST, "/api/itens-cardapio", item),
+                new Rota(HttpMethod.GET, "/api/itens-cardapio/{item}", null),
+                new Rota(HttpMethod.PUT, "/api/itens-cardapio/{item}", item),
+                new Rota(HttpMethod.PATCH, "/api/itens-cardapio/{item}/toggle-status", null));
+    }
+
+    private Long dia;
+    private Long lancamento;
+    private Long item;
+
+    @BeforeEach
+    void massa() {
+        limpar();
+        dia = jdbc.queryForObject("""
+                INSERT INTO dia (data_inicio, hora_inicio, estado, data_hora_criacao, ativo)
+                VALUES (CURRENT_DATE, '08:00', 'EM_ANDAMENTO', now(), true)
+                RETURNING id
+                """, Long.class);
+        lancamento = jdbc.queryForObject("""
+                INSERT INTO lancamento (dia_id, tipo, valor, canal, forma_pagamento, origem,
+                                        registrado_em, data_hora_criacao, ativo)
+                VALUES (?, 'VENDA', 15.00, 'WHATSAPP_BALCAO', 'PIX', 'MANUAL', now(), now(), true)
+                RETURNING id
+                """, Long.class, dia);
+        item = jdbc.queryForObject("""
+                INSERT INTO item_cardapio (nome, preco, data_hora_criacao, ativo)
+                VALUES ('Marmita da massa', 25.00, now(), true)
+                RETURNING id
+                """, Long.class);
+    }
+
+    @AfterEach
+    void limpar() {
+        jdbc.execute("DELETE FROM lancamento");
+        jdbc.execute("DELETE FROM dia");
+        jdbc.execute("DELETE FROM item_cardapio");
+    }
+
+    private ResponseEntity<String> chamar(TestRestTemplate cliente, Rota rota, String corpo) {
+        String caminho = rota.caminho().replace("{dia}", dia.toString())
+                .replace("{lancamento}", lancamento.toString()).replace("{item}", item.toString());
+        HttpHeaders cabecalhos = new HttpHeaders();
+        cabecalhos.setContentType(MediaType.APPLICATION_JSON);
+        String enviado = corpo == null ? null : corpo.replace("{dia}", dia.toString());
+        return cliente.exchange(url(caminho), rota.metodo(), new HttpEntity<>(enviado, cabecalhos), String.class);
+    }
+
+    /** Fotografia completa das tabelas do caixa e do cardápio, para provar que nada foi gravado. */
+    private List<Map<String, Object>> fotografia() {
+        List<Map<String, Object>> linhas = new ArrayList<>();
+        linhas.addAll(jdbc.queryForList("SELECT * FROM dia ORDER BY id"));
+        linhas.addAll(jdbc.queryForList("SELECT * FROM lancamento ORDER BY id"));
+        linhas.addAll(jdbc.queryForList("SELECT * FROM item_cardapio ORDER BY id"));
+        return linhas;
+    }
+
+    private Map<String, Supplier<TestRestTemplate>> clientesSemSessaoValida() {
+        OffsetDateTime agora = agora();
+        String encerrada = criarSessao(agora.minusHours(1), agora.plusHours(7));
+        jdbc.update("UPDATE sessao_admin SET encerrada_em = ? WHERE token_resumo = ?", agora, resumoDe(encerrada));
+        String vencida = criarSessao(agora.minusHours(9), agora.minusSeconds(1));
+        Map<String, Supplier<TestRestTemplate>> clientes = new LinkedHashMap<>();
+        clientes.put("sem cookie", this::restTemplateSemSessao);
+        clientes.put("sessão encerrada", () -> comCookie(encerrada));
+        clientes.put("sessão vencida", () -> comCookie(vencida));
+        clientes.put("código inventado", () -> comCookie("codigo-inventado-que-nao-existe"));
+        return clientes;
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("rotas")
+    void semSessaoValidaRecebe401SemLerNemGravar(Rota rota) {
+        long contagemDias = contar("dia");
+        long contagemLancamentos = contar("lancamento");
+        long contagemItens = contar("item_cardapio");
+        List<Map<String, Object>> antes = fotografia();
+
+        clientesSemSessaoValida().forEach((caso, cliente) -> {
+            ResponseEntity<String> resposta = chamar(cliente.get(), rota, rota.corpo());
+            assertEquals(401, resposta.getStatusCode().value(), rota + " " + caso);
+            Map<?, ?> corpo = JSON.readValue(resposta.getBody(), Map.class);
+            assertEquals(NAO_AUTENTICADO, corpo.get("mensagem"), rota + " " + caso);
+            assertEquals(List.of(NAO_AUTENTICADO), corpo.get("erros"), rota + " " + caso);
+            assertEquals("no-store", resposta.getHeaders().getCacheControl(), rota + " " + caso);
+        });
+
+        assertEquals(contagemDias, contar("dia"));
+        assertEquals(contagemLancamentos, contar("lancamento"));
+        assertEquals(contagemItens, contar("item_cardapio"));
+        assertEquals(antes, fotografia());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("rotas")
+    void comSessaoARotaNaoRecebe401(Rota rota) {
+        ResponseEntity<String> resposta = chamar(restTemplate, rota, rota.corpo());
+
+        assertNotEquals(401, resposta.getStatusCode().value(), rota.toString());
+    }
+
+    @Test
+    void corpoInvalidoSemSessaoRecebe401ENao400() {
+        Rota lancar = new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/lancamentos", null);
+        List<Map<String, Object>> antes = fotografia();
+
+        ResponseEntity<String> semSessao = chamar(restTemplateSemSessao(), lancar, "{isto não é json");
+        ResponseEntity<String> vazio = chamar(restTemplateSemSessao(), lancar, "{}");
+
+        assertEquals(401, semSessao.getStatusCode().value());
+        assertEquals(401, vazio.getStatusCode().value());
+        assertEquals(antes, fotografia());
+        assertEquals(400, chamar(restTemplate, lancar, "{}").getStatusCode().value());
+    }
+
+    @Test
+    void idEmFormatoInvalidoSemSessaoRecebe401ENao404() {
+        Rota resumo = new Rota(HttpMethod.GET, "/api/v1/dias/abc/resumo", null);
+
+        assertEquals(401, chamar(restTemplateSemSessao(), resumo, null).getStatusCode().value());
+        assertEquals(404, chamar(restTemplate, resumo, null).getStatusCode().value());
+    }
+
+    @Test
+    void enderecoInexistenteDeApiSemSessaoRecebe401() {
+        Rota inexistente = new Rota(HttpMethod.GET, "/api/v1/nao-existe", null);
+
+        assertEquals(401, chamar(restTemplateSemSessao(), inexistente, null).getStatusCode().value());
+    }
+
+    private long contar(String tabela) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM " + tabela, Long.class);
+    }
+}
