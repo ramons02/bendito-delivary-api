@@ -33,4 +33,15 @@ class CorsConfigIT extends AbstractIntegrationTest {
                 new HttpEntity<>(comOrigem("http://outro-site.com")), String.class);
         assertNull(resp.getHeaders().getFirst(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
     }
+
+    @Test
+    void respostaDeOutraOrigemExpoeONomeDoArquivoBaixado() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.ORIGIN, "http://localhost:5173");
+        var resp = restTemplate.exchange(url("/api/v1/dias/encerrados/exportacao"), HttpMethod.GET,
+                new HttpEntity<>(headers), String.class);
+        assertEquals("http://localhost:5173", resp.getHeaders().getFirst(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+        assertEquals("Content-Disposition",
+                resp.getHeaders().getFirst(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS));
+    }
 }

@@ -22,6 +22,9 @@ public class CorsConfig implements WebMvcConfigurer {
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/api/**")
                 .allowedOrigins(origens)
-                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
+                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+                // O nome do CSV baixado vem no Content-Disposition; sem expor o cabeçalho,
+                // o navegador o esconde do front-end servido em outra origem.
+                .exposedHeaders("Content-Disposition");
     }
 }
