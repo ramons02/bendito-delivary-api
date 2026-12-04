@@ -15,4 +15,7 @@ public interface IItemCardapioService {
     ItemCardapioDTO buscar(String id);
 
     ItemCardapioDTO criar(ItemCardapioEntrada entrada);
+
+    /** Grava só o nome e o preço; a situação do item não muda. */
+    ItemCardapioDTO atualizar(String id, ItemCardapioEntrada entrada);
 }
