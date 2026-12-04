@@ -31,6 +31,16 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * entrada, e o {@link #restTemplate} envia o cookie dela em todo pedido. Os testes da
  * sessão usam {@link #restTemplateSemSessao()} ou {@link #comCookie(String)}. A credencial
  * de teste só existe neste código e no banco descartável do container.
+ *
+ * <p>Desde a HU-024 as contas ficam em {@code conta_admin} e a sessão só vale ligada a uma
+ * conta ativa. A conta {@code admin}, com {@link #SENHA_TESTE}, é criada pela semeadura das
+ * contas iniciais na primeira subida do contexto, com o banco vazio, a partir de
+ * {@code ADMIN_USUARIO} e {@code ADMIN_SENHA_HASH}; as sessões de {@link #criarSessao} são dela.
+ * O banco é compartilhado por toda a suíte: por isso nenhuma classe altera a conta
+ * {@code admin}, e cada classe que cria contas usa usuários com prefixo próprio ({@code ccit-},
+ * {@code mcit-}, {@code scit-}, {@code conc-}, {@code vadm-}) e cria no máximo oito contas, para
+ * a suíte inteira ficar abaixo do limite de 50 contas (cinco classes, no máximo 40 contas mais
+ * a {@code admin}).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureTestRestTemplate
@@ -42,10 +52,13 @@ public abstract class AbstractIntegrationTest {
     protected static final String USUARIO_TESTE = "admin";
     protected static final String COOKIE_SESSAO = "bf_sessao";
 
-    /** Resumo BCrypt da senha de teste, gerado a cada execução, com custo baixo para a suíte ser rápida. */
-    private static final String RESUMO_SENHA_TESTE = new BCryptPasswordEncoder(4).encode(SENHA_TESTE);
+    /** Codificador de custo baixo para as contas criadas pelos testes. */
+    private static final BCryptPasswordEncoder CODIFICADOR_DE_TESTE = new BCryptPasswordEncoder(4);
 
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
+    /** Resumo BCrypt da senha de teste, gerado a cada execução, com custo baixo para a suíte ser rápida. */
+    protected static final String RESUMO_SENHA_TESTE = CODIFICADOR_DE_TESTE.encode(SENHA_TESTE);
+
+    protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
 
     static {
         POSTGRES.start();
@@ -114,14 +127,44 @@ public abstract class AbstractIntegrationTest {
         return COOKIE_SESSAO + "=" + codigoSessao;
     }
 
-    /** Cria uma sessão direto em {@code sessao_admin} e devolve o código dela. */
+    /** Cria uma sessão da conta {@code admin} direto em {@code sessao_admin} e devolve o código dela. */
     protected String criarSessao(OffsetDateTime iniciadaEm, OffsetDateTime expiraEm) {
+        return criarSessaoDaConta(idDaConta(USUARIO_TESTE), iniciadaEm, expiraEm);
+    }
+
+    /** Cria uma sessão válida por 8 horas da conta, direto em {@code sessao_admin}, e devolve o código. */
+    protected String criarSessaoDaConta(Long contaId) {
+        OffsetDateTime agora = agora();
+        return criarSessaoDaConta(contaId, agora, agora.plusHours(8));
+    }
+
+    private String criarSessaoDaConta(Long contaId, OffsetDateTime iniciadaEm, OffsetDateTime expiraEm) {
         String codigo = geradorToken.novoCodigo();
         jdbc.update("""
-                INSERT INTO sessao_admin (token_resumo, iniciada_em, expira_em, data_hora_criacao, ativo)
-                VALUES (?, ?, ?, now(), true)
-                """, geradorToken.resumo(codigo), iniciadaEm, expiraEm);
+                INSERT INTO sessao_admin (token_resumo, conta_id, usuario, iniciada_em, expira_em,
+                                          data_hora_criacao, ativo)
+                SELECT ?, id, usuario, ?, ?, now(), true FROM conta_admin WHERE id = ?
+                """, geradorToken.resumo(codigo), iniciadaEm, expiraEm, contaId);
         return codigo;
+    }
+
+    /**
+     * Cria a conta ativa direto em {@code conta_admin}, com o resumo BCrypt de custo 4, e devolve o
+     * id. Se o usuário já existir (outro teste da mesma classe), a conta volta a ativa com a senha
+     * informada, para cada classe usar sempre os mesmos usuários e não passar de oito contas.
+     */
+    protected Long criarConta(String usuario, String senha) {
+        return jdbc.queryForObject("""
+                INSERT INTO conta_admin (usuario, senha_resumo, data_hora_criacao, ativo)
+                VALUES (?, ?, now(), true)
+                ON CONFLICT (usuario) DO UPDATE SET senha_resumo = EXCLUDED.senha_resumo, ativo = true
+                RETURNING id
+                """, Long.class, usuario, CODIFICADOR_DE_TESTE.encode(senha));
+    }
+
+    /** Id da conta do usuário. */
+    protected Long idDaConta(String usuario) {
+        return jdbc.queryForObject("SELECT id FROM conta_admin WHERE usuario = ?", Long.class, usuario);
     }
 
     /** Resumo do código, como guardado em {@code sessao_admin.token_resumo}. */

@@ -6,6 +6,16 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 
 ### Adicionado
 
+- Contas do administrador no banco (HU-024, primeira parte): a tabela `conta_admin` (migração V15) guarda as contas, com usuário único aparado e em minúsculas, resumo BCrypt e situação ativa ou desativada; nenhuma conta é apagada. Na subida com o banco sem contas, `ADMIN_USUARIO`, `ADMIN_SENHA_HASH` e `ADMIN_CONTAS_EXTRAS` criam as contas iniciais, com as mesmas regras de antes; com o banco já com contas, as variáveis são ignoradas, nem validadas, e podem ser retiradas.
+- A sessão passa a ser ligada à conta (`sessao_admin.conta_id`) e só vale com a conta ativa; a entrada e a confirmação devolvem o usuário atual da conta. A conta desativada entra como credencial errada, com a mesma mensagem, a mesma contagem do bloqueio e o BCrypt uma única vez contra um resumo fictício. A migração V15 encerra as sessões abertas antes dela: todo administrador entra de novo uma vez.
+- Minha conta: `PUT /api/v1/minha-conta/senha` (`204`) e `PUT /api/v1/minha-conta/usuario` (`200` com o usuário novo), com a senha atual conferida pela mesma contagem de tentativas do login. A senha atual errada responde `400` no campo `senhaAtual`, a quinta seguida e as tentativas durante o bloqueio respondem `429` com `Retry-After`. Feita a troca, as outras sessões da conta são encerradas e a sessão em uso continua.
+- Contas: `GET /api/v1/contas` (em ordem alfabética, com situação, último acesso e a conta própria marcada, sem senha), `POST /api/v1/contas` (`201`), `PUT /api/v1/contas/{id}/senha` (`204`), `POST /api/v1/contas/{id}/desativacao` e `POST /api/v1/contas/{id}/reativacao` (`200`). Redefinir a senha e desativar encerram na hora as sessões abertas da conta. A própria conta não pode ser desativada nem ter a senha redefinida pela lista (`422`), o limite é de 50 contas e toda ação trava as contas e confere o autor ativo, para sempre sobrar uma conta ativa. Id fora do formato ou conta inexistente respondem `404` com `Conta não encontrada.`.
+- O log registra a criação das contas iniciais e cada ação de conta só com os números das contas, sem usuário nem senha.
+
+### Alterado
+
+- A credencial do administrador lida das variáveis (`CredencialAdministrador`) sai: a validação das variáveis passa para as contas iniciais, e a contagem das tentativas erradas passa para `ControleTentativas`, usada pela entrada e por Minha conta.
+
 - Vários administradores: além de `ADMIN_USUARIO` e `ADMIN_SENHA_HASH`, a variável opcional e secreta `ADMIN_CONTAS_EXTRAS` recebe até 10 contas no formato `usuario:resumo` separadas por `;`, todas com o mesmo acesso. A conta fora da regra ou o usuário repetido impedem a subida, sem mostrar o valor. A senha continua conferida pelo BCrypt uma única vez por tentativa. A sessão passa a guardar quem entrou (coluna `usuario` em `sessao_admin`, migração V14), e a entrada e a confirmação devolvem esse usuário; sessões anteriores ficam com a conta principal. O bloqueio de tentativas continua global.
 - Imagem Docker da API (`Dockerfile` em dois estágios, compila com Maven e roda só com o JRE 25, usuário sem privilégio) para a homologação no Render.
 

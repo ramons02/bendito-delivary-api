@@ -3,10 +3,14 @@ package br.com.beneditofogao.business.sessao;
 import br.com.beneditofogao.core.domains.BaseModel;
 import java.time.OffsetDateTime;
 
-/** Linha de {@code sessao_admin}. Válida enquanto não encerrada e antes de {@code expiraEm}. */
+/**
+ * Linha de {@code sessao_admin}. Válida enquanto não encerrada, antes de {@code expiraEm} e
+ * com a conta de {@code contaId} ativa.
+ */
 public class SessaoModel extends BaseModel {
 
     private String tokenResumo;
+    private Long contaId;
     private String usuario;
     private OffsetDateTime iniciadaEm;
     private OffsetDateTime expiraEm;
@@ -20,7 +24,19 @@ public class SessaoModel extends BaseModel {
         this.tokenResumo = tokenResumo;
     }
 
-    /** Usuário que abriu a sessão; nulo nas sessões anteriores à V14. */
+    /** Conta que abriu a sessão; nula só nas sessões anteriores à V15, que nunca valem. */
+    public Long getContaId() {
+        return contaId;
+    }
+
+    public void setContaId(Long contaId) {
+        this.contaId = contaId;
+    }
+
+    /**
+     * Na gravação, o usuário com que a conta entrou (registro histórico). Na leitura da sessão
+     * válida, o usuário atual da conta.
+     */
     public String getUsuario() {
         return usuario;
     }

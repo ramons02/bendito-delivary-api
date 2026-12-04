@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -20,11 +21,16 @@ import tools.jackson.databind.ObjectMapper;
  * {@code 401} antes do controlador, sem ler nem gravar nada. Toda resposta de
  * {@code /api/} leva {@code Cache-Control: no-store}.
  *
+ * <p>Com sessão válida, guarda a {@link SessaoAtiva} no atributo {@link #ATRIBUTO_SESSAO} do
+ * pedido, para os controladores saberem a conta e a sessão em uso (HU-024).
+ *
  * <p>Fica no módulo da sessão, e não no {@code core/}, porque depende do serviço
  * da sessão; é registrado pela {@code SegurancaConfig}.
  */
 public class SessaoFiltro extends OncePerRequestFilter {
 
+    /** Nome do atributo do pedido com a {@link SessaoAtiva}, lido por {@code @RequestAttribute}. */
+    public static final String ATRIBUTO_SESSAO = "br.com.beneditofogao.sessaoAtiva";
     static final String PREFIXO_PROTEGIDO = "/api/";
     private static final Set<String> METODOS_ABERTOS_DA_SESSAO = Set.of("POST", "GET", "DELETE");
 
@@ -64,7 +70,12 @@ public class SessaoFiltro extends OncePerRequestFilter {
 
     private boolean sessaoValida(HttpServletRequest request) {
         String codigo = codigoDoCookie(request);
-        return codigo != null && service.confirmar(codigo).isPresent();
+        if (codigo == null) {
+            return false;
+        }
+        Optional<SessaoAtiva> sessao = service.sessaoAtiva(codigo);
+        sessao.ifPresent(s -> request.setAttribute(ATRIBUTO_SESSAO, s));
+        return sessao.isPresent();
     }
 
     private static String codigoDoCookie(HttpServletRequest request) {
