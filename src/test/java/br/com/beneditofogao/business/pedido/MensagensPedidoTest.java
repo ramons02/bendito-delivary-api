@@ -46,12 +46,17 @@ class MensagensPedidoTest {
     }
 
     @Test
-    void saoTrezeConstantes() {
+    void aRecusaDePedidoNaoEncontradoCoincideComOContrato() {
+        assertEquals("Pedido não encontrado.", MensagensPedido.PEDIDO_NAO_ENCONTRADO);
+    }
+
+    @Test
+    void saoQuatorzeConstantes() {
         long constantes = Arrays.stream(MensagensPedido.class.getDeclaredFields())
                 .map(Field::getModifiers)
                 .filter(m -> Modifier.isStatic(m) && Modifier.isFinal(m) && Modifier.isPublic(m))
                 .count();
-        assertEquals(13, constantes);
+        assertEquals(14, constantes);
     }
 
     @Test

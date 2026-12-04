@@ -1,6 +1,7 @@
 package br.com.beneditofogao.business.pedido;
 
 import br.com.beneditofogao.business.lancamento.LancamentoDTO;
+import br.com.beneditofogao.business.lancamento.LancamentoModel;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
@@ -9,7 +10,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Monta a resposta do pedido a partir do pedido gravado, dos itens e da venda ligada,
- * que é a única fonte de canal, forma de pagamento, total, valor recebido e troco.
+ * que é a única fonte de canal, forma de pagamento, total, valor recebido, troco e do
+ * cancelado: {@code cancelado} é verdadeiro quando a venda está estornada, e
+ * {@code canceladoEm} é o momento do estorno.
  */
 @Component
 public class PedidoMapper {
@@ -29,8 +32,26 @@ public class PedidoMapper {
         dto.setValorRecebido(venda.getValorRecebido());
         dto.setTroco(venda.getTroco());
         dto.setLancamentoId(pedido.getLancamentoId());
+        dto.setCancelado(venda.getEstornadoEm() != null);
+        dto.setCanceladoEm(venda.getEstornadoEm());
         dto.setItens(pedido.getItens().stream().map(this::toDto).toList());
         return dto;
+    }
+
+    /**
+     * Mesma resposta a partir da venda ligada lida do banco, com o estorno dela no fuso
+     * do restaurante, como a leitura do lançamento.
+     */
+    public PedidoDTO toDto(PedidoModel pedido, LancamentoModel venda) {
+        LancamentoDTO dados = new LancamentoDTO();
+        dados.setCanal(venda.getCanal() == null ? null : venda.getCanal().name());
+        dados.setFormaPagamento(venda.getFormaPagamento() == null ? null : venda.getFormaPagamento().name());
+        dados.setValor(valor(venda.getValor()));
+        dados.setValorRecebido(valor(venda.getValorRecebido()));
+        dados.setTroco(valor(venda.getTroco()));
+        dados.setEstornado(venda.getEstornadoEm() != null);
+        dados.setEstornadoEm(dataHora(venda.getEstornadoEm()));
+        return toDto(pedido, dados);
     }
 
     public ItemPedidoDTO toDto(ItemPedidoModel item) {

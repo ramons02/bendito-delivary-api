@@ -23,4 +23,10 @@ public interface IPedidoRepository {
 
     /** O pedido com os itens na ordem da posição. */
     Optional<PedidoModel> buscarPorId(Long id);
+
+    /**
+     * O pedido só se ele pertence ao dia, com os itens na ordem da posição, sem trava.
+     * Pedido de outro dia volta vazio, como o inexistente.
+     */
+    Optional<PedidoModel> buscarPorIdNoDia(Long pedidoId, Long diaId);
 }

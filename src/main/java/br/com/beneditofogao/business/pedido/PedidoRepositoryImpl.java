@@ -99,13 +99,29 @@ public class PedidoRepositoryImpl implements IPedidoRepository {
                   FROM pedido
                  WHERE id = ?
                 """, pedidoMapper(), id).stream().findFirst();
-        pedido.ifPresent(p -> p.setItens(jdbc.query("""
+        pedido.ifPresent(this::carregarItens);
+        return pedido;
+    }
+
+    @Override
+    public Optional<PedidoModel> buscarPorIdNoDia(Long pedidoId, Long diaId) {
+        Optional<PedidoModel> pedido = jdbc.query("""
+                SELECT id, dia_id, numero, lancamento_id, cliente, telefone, observacao,
+                       registrado_em, data_hora_criacao, ativo
+                  FROM pedido
+                 WHERE id = ? AND dia_id = ?
+                """, pedidoMapper(), pedidoId, diaId).stream().findFirst();
+        pedido.ifPresent(this::carregarItens);
+        return pedido;
+    }
+
+    private void carregarItens(PedidoModel pedido) {
+        pedido.setItens(jdbc.query("""
                 SELECT id, pedido_id, posicao, item_cardapio_id, nome, preco_unitario, quantidade
                   FROM item_pedido
                  WHERE pedido_id = ?
                  ORDER BY posicao
-                """, itemMapper(), p.getId())));
-        return pedido;
+                """, itemMapper(), pedido.getId()));
     }
 
     private RowMapper<PedidoModel> pedidoMapper() {

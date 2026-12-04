@@ -42,6 +42,8 @@ class PedidoControllerIT extends PedidoIntegrationTestBase {
         assertEquals("100.00", pedido.getValorRecebido());
         assertEquals("36.00", pedido.getTroco());
         assertNotNull(pedido.getLancamentoId());
+        assertFalse(pedido.isCancelado());
+        assertNull(pedido.getCanceladoEm());
         assertEquals(2, pedido.getItens().size());
         ItemPedidoDTO marmita = pedido.getItens().get(0);
         assertEquals(marmitaGrande, marmita.getItemCardapioId());
@@ -88,8 +90,11 @@ class PedidoControllerIT extends PedidoIntegrationTestBase {
 
         assertEquals(201, resposta.getStatusCode().value());
         assertEquals(Set.of("id", "diaId", "numero", "registradoEm", "cliente", "telefone", "observacao", "canal",
-                "formaPagamento", "total", "valorRecebido", "troco", "lancamentoId", "itens"),
-                Set.copyOf(resposta.getBody().keySet()));
+                "formaPagamento", "total", "valorRecebido", "troco", "lancamentoId", "cancelado", "canceladoEm",
+                "itens"), Set.copyOf(resposta.getBody().keySet()));
+        assertEquals(Boolean.FALSE, resposta.getBody().get("cancelado"));
+        assertTrue(resposta.getBody().containsKey("canceladoEm"));
+        assertNull(resposta.getBody().get("canceladoEm"));
         Map<?, ?> item = (Map<?, ?>) ((List<?>) resposta.getBody().get("itens")).get(0);
         assertEquals(Set.of("itemCardapioId", "nome", "precoUnitario", "quantidade", "subtotal"),
                 Set.copyOf(item.keySet()));

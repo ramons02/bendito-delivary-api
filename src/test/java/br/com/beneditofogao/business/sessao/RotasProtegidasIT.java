@@ -26,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Cenário 11 do guia rápido: todas as rotas da tabela do plano da HU-013 (specs 001 a
- * 011), as do cardápio (spec 014) e a do pedido (spec 015) recusam com {@code 401} sem sessão válida, antes de qualquer
+ * 011), as do cardápio (spec 014) e as do pedido (specs 015 e 016) recusam com {@code 401} sem sessão válida, antes de qualquer
  * outra verificação e sem ler nem gravar nada. Rota nova de outra spec acrescenta a
  * linha em {@link #rotas()}.
  */
@@ -35,7 +35,10 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
     private static final String NAO_AUTENTICADO = "Faça o login para continuar.";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    /** Rota com o método, o caminho (com {@code {dia}}, {@code {lancamento}} e {@code {item}}) e o corpo. */
+    /**
+     * Rota com o método, o caminho (com {@code {dia}}, {@code {lancamento}}, {@code {item}} e
+     * {@code {pedido}}) e o corpo.
+     */
     record Rota(HttpMethod metodo, String caminho, String corpo) {
         @Override
         public String toString() {
@@ -71,12 +74,14 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
                 new Rota(HttpMethod.PUT, "/api/v1/itens-cardapio/{item}", item),
                 new Rota(HttpMethod.PATCH, "/api/v1/itens-cardapio/{item}/inativar", null),
                 new Rota(HttpMethod.PATCH, "/api/v1/itens-cardapio/{item}/reativar", null),
-                new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/pedidos", pedido));
+                new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/pedidos", pedido),
+                new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/pedidos/{pedido}", null));
     }
 
     private Long dia;
     private Long lancamento;
     private Long item;
+    private Long pedido;
 
     @BeforeEach
     void massa() {
@@ -97,6 +102,11 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
                 VALUES ('Marmita da massa', 25.00, now(), true)
                 RETURNING id
                 """, Long.class);
+        pedido = jdbc.queryForObject("""
+                INSERT INTO pedido (dia_id, numero, lancamento_id, cliente, registrado_em, data_hora_criacao, ativo)
+                VALUES (?, 1, ?, 'Maria', now(), now(), true)
+                RETURNING id
+                """, Long.class, dia, lancamento);
     }
 
     @AfterEach
@@ -110,7 +120,8 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
 
     private ResponseEntity<String> chamar(TestRestTemplate cliente, Rota rota, String corpo) {
         String caminho = rota.caminho().replace("{dia}", dia.toString())
-                .replace("{lancamento}", lancamento.toString()).replace("{item}", item.toString());
+                .replace("{lancamento}", lancamento.toString()).replace("{item}", item.toString())
+                .replace("{pedido}", pedido.toString());
         HttpHeaders cabecalhos = new HttpHeaders();
         cabecalhos.setContentType(MediaType.APPLICATION_JSON);
         String enviado = corpo == null
@@ -237,15 +248,34 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
         String valido = "{\"cliente\":\"Maria\",\"canal\":\"IFOOD\",\"formaPagamento\":\"PIX\","
                 + "\"total\":\"25.00\",\"itens\":[{\"itemCardapioId\":\"{item}\",\"quantidade\":1}]}";
         List<Map<String, Object>> antes = fotografia();
+        long pedidos = contar("pedido");
 
         assertEquals(401, chamar(restTemplateSemSessao(), pedido, "{}").getStatusCode().value());
         assertEquals(401, chamar(restTemplateSemSessao(), pedido, "{isto não é json").getStatusCode().value());
         assertEquals(401, chamar(restTemplateSemSessao(), diaInvalido, valido).getStatusCode().value());
         assertEquals(antes, fotografia());
-        assertEquals(0L, contar("pedido"));
+        assertEquals(pedidos, contar("pedido"));
 
         assertEquals(400, chamar(restTemplate, pedido, "{}").getStatusCode().value());
         assertEquals(404, chamar(restTemplate, diaInvalido, valido).getStatusCode().value());
+        assertEquals(antes, fotografia());
+    }
+
+    @Test
+    void leituraDoPedidoSemSessaoRecebe401AntesDoDiaEDoPedido() {
+        Rota diaInvalido = new Rota(HttpMethod.GET, "/api/v1/dias/abc/pedidos/{pedido}", null);
+        Rota pedidoInvalido = new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/pedidos/abc", null);
+        Rota pedidoInexistente = new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/pedidos/999999999", null);
+        List<Map<String, Object>> antes = fotografia();
+
+        assertEquals(401, chamar(restTemplateSemSessao(), diaInvalido, null).getStatusCode().value());
+        assertEquals(401, chamar(restTemplateSemSessao(), pedidoInvalido, null).getStatusCode().value());
+        assertEquals(401, chamar(restTemplateSemSessao(), pedidoInexistente, null).getStatusCode().value());
+        assertEquals(antes, fotografia());
+
+        assertEquals(404, chamar(restTemplate, diaInvalido, null).getStatusCode().value());
+        assertEquals(404, chamar(restTemplate, pedidoInvalido, null).getStatusCode().value());
+        assertEquals(404, chamar(restTemplate, pedidoInexistente, null).getStatusCode().value());
         assertEquals(antes, fotografia());
     }
 

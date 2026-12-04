@@ -7,4 +7,10 @@ public interface IPedidoService {
      * na mesma transação: ou tudo é gravado, ou nada.
      */
     PedidoDTO registrar(String diaId, PedidoEntradaDTO entrada);
+
+    /**
+     * Lê um pedido do dia, em andamento ou encerrado, com o cancelado da venda ligada.
+     * Só lê: não grava nada.
+     */
+    PedidoDTO buscar(String diaId, String pedidoId);
 }

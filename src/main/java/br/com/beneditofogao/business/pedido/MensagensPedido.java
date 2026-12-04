@@ -1,7 +1,7 @@
 package br.com.beneditofogao.business.pedido;
 
 /**
- * Mensagens fixas das recusas do registro do pedido. A tela reconhece cada situação por
+ * Mensagens fixas das recusas do registro e da leitura do pedido. A tela reconhece cada situação por
  * estas mensagens, então elas ficam em um único lugar. O prefixo entre colchetes das
  * mensagens de campo é acrescentado pelo GlobalExceptionHandler. As mensagens de canal,
  * forma de pagamento e valor recebido vêm de MensagensLancamento, sem cópia.
@@ -24,6 +24,9 @@ public final class MensagensPedido {
 
     /** Recusa fora dos campos: o total recalculado diverge do total enviado. */
     public static final String PRECO_ALTERADO = "O preço de algum item mudou. Confira o total e registre de novo.";
+
+    /** Leitura de um pedido: identificador inválido, inexistente ou de outro dia. */
+    public static final String PEDIDO_NAO_ENCONTRADO = "Pedido não encontrado.";
 
     private MensagensPedido() {
     }

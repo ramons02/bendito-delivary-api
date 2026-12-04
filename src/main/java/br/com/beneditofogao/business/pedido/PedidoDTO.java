@@ -5,6 +5,8 @@ import java.util.List;
 /**
  * Pedido gravado, como a resposta do registro. Canal, forma de pagamento, total, valor
  * recebido e troco vêm da venda ligada. Os valores são texto decimal com duas casas.
+ * {@code cancelado} e {@code canceladoEm} vêm do estorno da venda ligada: o pedido
+ * cancelado é o pedido com a venda estornada.
  */
 public class PedidoDTO {
 
@@ -21,6 +23,8 @@ public class PedidoDTO {
     private String valorRecebido;
     private String troco;
     private Long lancamentoId;
+    private boolean cancelado;
+    private String canceladoEm;
     private List<ItemPedidoDTO> itens;
 
     public Long getId() { return id; }
@@ -49,6 +53,10 @@ public class PedidoDTO {
     public void setTroco(String troco) { this.troco = troco; }
     public Long getLancamentoId() { return lancamentoId; }
     public void setLancamentoId(Long lancamentoId) { this.lancamentoId = lancamentoId; }
+    public boolean isCancelado() { return cancelado; }
+    public void setCancelado(boolean cancelado) { this.cancelado = cancelado; }
+    public String getCanceladoEm() { return canceladoEm; }
+    public void setCanceladoEm(String canceladoEm) { this.canceladoEm = canceladoEm; }
     public List<ItemPedidoDTO> getItens() { return itens; }
     public void setItens(List<ItemPedidoDTO> itens) { this.itens = itens; }
 }

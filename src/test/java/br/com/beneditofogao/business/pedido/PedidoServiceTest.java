@@ -1,6 +1,7 @@
 package br.com.beneditofogao.business.pedido;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -22,6 +23,8 @@ import br.com.beneditofogao.business.dia.DiaLancamentoGuard;
 import br.com.beneditofogao.business.dia.DiaMensagens;
 import br.com.beneditofogao.business.dia.DiaModel;
 import br.com.beneditofogao.business.dia.DiaNaoEncontradoException;
+import br.com.beneditofogao.business.dia.IDiaRepository;
+import br.com.beneditofogao.business.lancamento.ILancamentoRepository;
 import br.com.beneditofogao.business.lancamento.ILancamentoService;
 import br.com.beneditofogao.business.lancamento.LancamentoDTO;
 import br.com.beneditofogao.business.lancamento.OrigemLancamento;
@@ -53,7 +56,8 @@ class PedidoServiceTest {
         cardapio = mock(IItemCardapioRepository.class);
         lancamentos = mock(ILancamentoService.class);
         guard = mock(DiaLancamentoGuard.class);
-        service = new PedidoService(validation, repository, cardapio, lancamentos, guard, new PedidoMapper());
+        service = new PedidoService(validation, repository, cardapio, lancamentos, guard, new PedidoMapper(),
+                mock(IDiaRepository.class), mock(ILancamentoRepository.class));
 
         DiaModel dia = new DiaModel();
         dia.setId(17L);
@@ -186,6 +190,8 @@ class PedidoServiceTest {
         assertEquals("100.00", resposta.getValorRecebido());
         assertEquals("36.00", resposta.getTroco());
         assertEquals(4821L, resposta.getLancamentoId());
+        assertFalse(resposta.isCancelado());
+        assertNull(resposta.getCanceladoEm());
         assertEquals("Suco natural", resposta.getItens().get(0).getNome());
         assertEquals("8.00", resposta.getItens().get(0).getSubtotal());
         assertEquals("28.00", resposta.getItens().get(1).getPrecoUnitario());
