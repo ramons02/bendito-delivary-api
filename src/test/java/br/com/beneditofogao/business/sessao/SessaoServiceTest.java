@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -38,7 +39,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Serviço da sessão sem o bloqueio da História 3 (HU-013, cenários 1, 2, 9, 10 e 16). */
+/**
+ * Serviço da sessão com o controle de tentativas sem bloqueio (HU-013, cenários 1, 2, 9,
+ * 10 e 16). O bloqueio da História 3 fica em {@link SessaoServiceBloqueioTest}.
+ */
 @ExtendWith(MockitoExtension.class)
 class SessaoServiceTest {
 
@@ -51,6 +55,7 @@ class SessaoServiceTest {
 
     @Mock ISessaoRepository repository;
     @Mock PasswordEncoder codificador;
+    @Mock IControleLoginRepository controle;
 
     private final GeradorToken gerador = new GeradorToken();
     private SessaoService service;
@@ -58,8 +63,10 @@ class SessaoServiceTest {
 
     @BeforeEach
     void preparar() {
-        service = new SessaoService(repository, new SessaoValidation(), new CredencialAdministrador("admin", RESUMO),
-                new SessaoPropriedades(null, null, null, null), codificador, gerador, RELOGIO);
+        lenient().when(controle.travar()).thenReturn(new IControleLoginRepository.ControleLogin(0, null));
+        service = new SessaoService(repository, controle, new SessaoValidation(),
+                new CredencialAdministrador("admin", RESUMO), new SessaoPropriedades(null, null, null, null),
+                codificador, gerador, RELOGIO);
         logs = new ListAppender<>();
         logs.start();
         ((Logger) LoggerFactory.getLogger(SessaoService.class)).addAppender(logs);
@@ -90,8 +97,9 @@ class SessaoServiceTest {
 
     @Test
     void duracaoVemDosParametros() {
-        service = new SessaoService(repository, new SessaoValidation(), new CredencialAdministrador("admin", RESUMO),
-                new SessaoPropriedades("2", null, null, null), codificador, gerador, RELOGIO);
+        service = new SessaoService(repository, controle, new SessaoValidation(),
+                new CredencialAdministrador("admin", RESUMO), new SessaoPropriedades("2", null, null, null),
+                codificador, gerador, RELOGIO);
         when(codificador.matches(SENHA, RESUMO)).thenReturn(true);
 
         ResultadoEntrada.Aberta aberta = assertInstanceOf(ResultadoEntrada.Aberta.class,
@@ -167,7 +175,7 @@ class SessaoServiceTest {
     void campoEmBrancoNaoConfereACredencial() {
         assertThrows(FieldValidationException.class, () -> service.entrar(new EntradaRequest(" ", SENHA), null));
         assertThrows(FieldValidationException.class, () -> service.entrar(new EntradaRequest("admin", ""), null));
-        verifyNoInteractions(codificador, repository);
+        verifyNoInteractions(codificador, repository, controle);
     }
 
     @Test
