@@ -1,5 +1,8 @@
 package br.com.beneditofogao.business.pedido;
 
+import br.com.beneditofogao.business.lancamento.CanalVenda;
+import br.com.beneditofogao.business.lancamento.FormaPagamento;
+import br.com.beneditofogao.business.lancamento.LancamentoModel;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -113,6 +116,54 @@ public class PedidoRepositoryImpl implements IPedidoRepository {
                 """, pedidoMapper(), pedidoId, diaId).stream().findFirst();
         pedido.ifPresent(this::carregarItens);
         return pedido;
+    }
+
+    @Override
+    public List<PedidoComVenda> listarPorDia(Long diaId) {
+        RowMapper<PedidoModel> pedidos = pedidoMapper();
+        return jdbc.query("""
+                SELECT p.id, p.dia_id, p.numero, p.lancamento_id, p.cliente, p.telefone, p.observacao,
+                       p.registrado_em, p.data_hora_criacao, p.ativo,
+                       l.valor AS venda_valor, l.canal AS venda_canal,
+                       l.forma_pagamento AS venda_forma_pagamento,
+                       l.valor_recebido AS venda_valor_recebido, l.troco AS venda_troco,
+                       l.estornado_em AS venda_estornado_em
+                  FROM pedido p
+                  JOIN lancamento l ON l.id = p.lancamento_id
+                 WHERE p.dia_id = ?
+                 ORDER BY p.registrado_em DESC, p.numero DESC
+                """, (rs, rowNum) -> {
+                    PedidoModel pedido = pedidos.mapRow(rs, rowNum);
+                    LancamentoModel venda = new LancamentoModel();
+                    venda.setId(pedido.getLancamentoId());
+                    venda.setDiaId(pedido.getDiaId());
+                    venda.setValor(rs.getBigDecimal("venda_valor"));
+                    String canal = rs.getString("venda_canal");
+                    venda.setCanal(canal == null ? null : CanalVenda.valueOf(canal));
+                    String forma = rs.getString("venda_forma_pagamento");
+                    venda.setFormaPagamento(forma == null ? null : FormaPagamento.valueOf(forma));
+                    venda.setValorRecebido(rs.getBigDecimal("venda_valor_recebido"));
+                    venda.setTroco(rs.getBigDecimal("venda_troco"));
+                    OffsetDateTime estornadoEm = rs.getObject("venda_estornado_em", OffsetDateTime.class);
+                    venda.setEstornadoEm(estornadoEm == null
+                            ? null
+                            : estornadoEm.atZoneSameInstant(fuso).toOffsetDateTime());
+                    return new PedidoComVenda(pedido, venda);
+                }, diaId);
+    }
+
+    @Override
+    public List<ItemPedidoModel> listarItensPorPedidos(List<Long> pedidoIds) {
+        if (pedidoIds == null || pedidoIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query("""
+                SELECT id, pedido_id, posicao, item_cardapio_id, nome, preco_unitario, quantidade
+                  FROM item_pedido
+                 WHERE pedido_id = ANY(?)
+                 ORDER BY pedido_id, posicao
+                """, ps -> ps.setArray(1, ps.getConnection().createArrayOf("bigint", pedidoIds.toArray())),
+                itemMapper());
     }
 
     private void carregarItens(PedidoModel pedido) {

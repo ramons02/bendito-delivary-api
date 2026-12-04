@@ -51,12 +51,17 @@ class MensagensPedidoTest {
     }
 
     @Test
-    void saoQuatorzeConstantes() {
+    void aRecusaDePedidoJaCanceladoCoincideComOContrato() {
+        assertEquals("Este pedido já foi cancelado.", MensagensPedido.PEDIDO_JA_CANCELADO);
+    }
+
+    @Test
+    void saoQuinzeConstantes() {
         long constantes = Arrays.stream(MensagensPedido.class.getDeclaredFields())
                 .map(Field::getModifiers)
                 .filter(m -> Modifier.isStatic(m) && Modifier.isFinal(m) && Modifier.isPublic(m))
                 .count();
-        assertEquals(14, constantes);
+        assertEquals(15, constantes);
     }
 
     @Test

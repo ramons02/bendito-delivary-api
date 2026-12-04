@@ -110,10 +110,61 @@ public class PedidoService implements IPedidoService {
                 .flatMap(id -> repository.buscarPorIdNoDia(id, dia.getId()))
                 .orElseThrow(PedidoNaoEncontradoException::new);
 
-        LancamentoModel venda = lancamentoRepository.buscarPorIdNoDia(pedido.getLancamentoId(), dia.getId())
+        return mapper.toDto(pedido, vendaLigada(pedido, dia.getId()));
+    }
+
+    /**
+     * Lista do dia. O dia é lido sem trava e sem a guarda, para valer também em dia
+     * encerrado; o estado do dia, os pedidos e os itens são lidos na mesma transação
+     * somente de leitura com REPEATABLE_READ, para serem do mesmo instante. Os itens de
+     * todos os pedidos vêm numa segunda consulta, sem uma consulta por pedido.
+     */
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PedidosDiaDTO listar(String diaId) {
+        Long idDia = IdRotaFormato.interpretar(diaId).orElseThrow(DiaNaoEncontradoException::new);
+        DiaModel dia = diaRepository.buscarPorId(idDia).orElseThrow(DiaNaoEncontradoException::new);
+
+        List<IPedidoRepository.PedidoComVenda> pedidos = repository.listarPorDia(dia.getId());
+        List<ItemPedidoModel> itens = pedidos.isEmpty()
+                ? List.of()
+                : repository.listarItensPorPedidos(pedidos.stream().map(p -> p.pedido().getId()).toList());
+        return mapper.toDto(dia, pedidos, itens);
+    }
+
+    /**
+     * Cancelamento. Ordem do contrato: dia (formato e existência), guarda (trava a linha
+     * do dia e confere que é o dia em andamento), pedido naquele dia, venda ligada ainda
+     * não estornada e o estorno da movimentação, que participa desta transação. Como a
+     * trava do dia já está com esta transação, as recusas internas do estorno não ocorrem;
+     * se ocorrerem, a transação é desfeita.
+     */
+    @Override
+    @Transactional
+    public PedidoDTO cancelar(String diaId, String pedidoId) {
+        Long idDia = IdRotaFormato.interpretar(diaId).orElseThrow(DiaNaoEncontradoException::new);
+        diaRepository.buscarPorId(idDia).orElseThrow(DiaNaoEncontradoException::new);
+        DiaModel dia = guard.validar(idDia.toString());
+
+        PedidoModel pedido = IdRotaFormato.interpretar(pedidoId)
+                .flatMap(id -> repository.buscarPorIdNoDia(id, dia.getId()))
+                .orElseThrow(PedidoNaoEncontradoException::new);
+        LancamentoModel venda = vendaLigada(pedido, dia.getId());
+        if (venda.getEstornadoEm() != null) {
+            throw new BusinessException(MensagensPedido.PEDIDO_JA_CANCELADO);
+        }
+
+        lancamentoService.estornar(dia.getId().toString(), String.valueOf(pedido.getLancamentoId()));
+
+        PedidoModel cancelado = repository.buscarPorIdNoDia(pedido.getId(), dia.getId())
+                .orElseThrow(() -> new IllegalStateException("Pedido ausente depois do estorno: " + pedido.getId()));
+        return mapper.toDto(cancelado, vendaLigada(cancelado, dia.getId()));
+    }
+
+    private LancamentoModel vendaLigada(PedidoModel pedido, Long diaId) {
+        return lancamentoRepository.buscarPorIdNoDia(pedido.getLancamentoId(), diaId)
                 .orElseThrow(() -> new IllegalStateException(
                         "Venda ligada ausente no pedido " + pedido.getId()));
-        return mapper.toDto(pedido, venda);
     }
 
     /**

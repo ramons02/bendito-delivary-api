@@ -1,5 +1,6 @@
 package br.com.beneditofogao.business.pedido;
 
+import br.com.beneditofogao.business.lancamento.LancamentoModel;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,4 +30,21 @@ public interface IPedidoRepository {
      * Pedido de outro dia volta vazio, como o inexistente.
      */
     Optional<PedidoModel> buscarPorIdNoDia(Long pedidoId, Long diaId);
+
+    /**
+     * Pedidos do dia com os dados da venda ligada (valor, canal, forma de pagamento, valor
+     * recebido, troco e estorno), do mais recente para o mais antigo e, no mesmo instante,
+     * pelo número maior. Os itens não vêm: são lidos por {@link #listarItensPorPedidos}.
+     */
+    List<PedidoComVenda> listarPorDia(Long diaId);
+
+    /**
+     * Itens de todos os pedidos informados numa única consulta, por pedido e posição.
+     * Lista vazia, sem consulta, quando não há pedidos.
+     */
+    List<ItemPedidoModel> listarItensPorPedidos(List<Long> pedidoIds);
+
+    /** Pedido da lista do dia com a venda ligada lida pela junção. */
+    record PedidoComVenda(PedidoModel pedido, LancamentoModel venda) {
+    }
 }
