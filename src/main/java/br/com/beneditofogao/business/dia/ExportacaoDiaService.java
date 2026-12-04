@@ -2,6 +2,7 @@ package br.com.beneditofogao.business.dia;
 
 import br.com.beneditofogao.business.lancamento.ILancamentoRepository;
 import br.com.beneditofogao.business.lancamento.LancamentoModel;
+import br.com.beneditofogao.business.pedido.IItensVendidosService;
 import br.com.beneditofogao.core.exceptions.BusinessException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -30,16 +31,19 @@ public class ExportacaoDiaService implements IExportacaoDiaService {
     private final IResumoDiaRepository resumoRepository;
     private final IDetalheDiaRepository detalheRepository;
     private final ILancamentoRepository lancamentoRepository;
+    private final IItensVendidosService itensVendidosService;
     private final ExportacaoCsvMapper mapper;
 
     public ExportacaoDiaService(IDiaRepository diaRepository, IHistoricoValidation periodoValidation,
                                 IResumoDiaRepository resumoRepository, IDetalheDiaRepository detalheRepository,
-                                ILancamentoRepository lancamentoRepository, ExportacaoCsvMapper mapper) {
+                                ILancamentoRepository lancamentoRepository, IItensVendidosService itensVendidosService,
+                                ExportacaoCsvMapper mapper) {
         this.diaRepository = diaRepository;
         this.periodoValidation = periodoValidation;
         this.resumoRepository = resumoRepository;
         this.detalheRepository = detalheRepository;
         this.lancamentoRepository = lancamentoRepository;
+        this.itensVendidosService = itensVendidosService;
         this.mapper = mapper;
     }
 
@@ -74,9 +78,9 @@ public class ExportacaoDiaService implements IExportacaoDiaService {
     /**
      * Reaproveita as leituras das outras histórias: o dia pela busca sem bloqueio da
      * HU-002, os totais pelo resumo da HU-006, o fechamento da HU-008 pela leitura do
-     * detalhe da HU-010 e as movimentações pela listagem da HU-007, na ordem dela.
-     * A relação de itens vendidos entra com a HU-018; até lá a lista é vazia e o
-     * bloco não sai no arquivo.
+     * detalhe da HU-010, as movimentações pela listagem da HU-007, na ordem dela, e a
+     * relação de itens vendidos pela mesma leitura da aba de pedidos e do detalhe, que
+     * entra na transação aberta aqui. Com a relação vazia, o bloco não sai no arquivo.
      */
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -90,7 +94,8 @@ public class ExportacaoDiaService implements IExportacaoDiaService {
         ResumoDiaTotais totais = resumoRepository.somarTotais(id);
         FechamentoValores fechamento = detalheRepository.buscarFechamento(id);
         List<LancamentoModel> movimentacoes = lancamentoRepository.listarPorDia(id);
-        List<ItemVendidoDetalheDTO> itens = List.of();
+        List<ItemVendidoDetalheDTO> itens =
+                DetalheDiaMapper.itensVendidos(itensVendidosService.listarPorDia(id));
 
         String nome = "caixa-" + DATA_DO_NOME.format(dia.getDataInicio()) + ".csv";
         return arquivo(nome, mapper.montarDetalhe(dia, totais, fechamento, itens, movimentacoes));

@@ -1,6 +1,7 @@
 package br.com.beneditofogao.business.dia;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.inOrder;
@@ -8,6 +9,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import br.com.beneditofogao.business.lancamento.ILancamentoRepository;
+import br.com.beneditofogao.business.pedido.IItensVendidosService;
+import br.com.beneditofogao.business.pedido.ItemVendido;
+import br.com.beneditofogao.business.pedido.ItensVendidosService;
+import br.com.beneditofogao.business.pedido.RelacaoItensVendidos;
 import br.com.beneditofogao.business.lancamento.CanalVenda;
 import br.com.beneditofogao.business.lancamento.FormaPagamento;
 import br.com.beneditofogao.business.lancamento.LancamentoModel;
@@ -46,13 +51,14 @@ class ExportacaoDiaServiceTest {
     @Mock IResumoDiaRepository resumoRepository;
     @Mock IDetalheDiaRepository detalheRepository;
     @Mock ILancamentoRepository lancamentoRepository;
+    @Mock IItensVendidosService itensVendidosService;
 
     ExportacaoDiaService service;
 
     @BeforeEach
     void preparar() {
         service = new ExportacaoDiaService(diaRepository, validation, resumoRepository, detalheRepository,
-                lancamentoRepository, new ExportacaoCsvMapper(Clock.system(ZoneId.of("America/Sao_Paulo"))));
+                lancamentoRepository, itensVendidosService, new ExportacaoCsvMapper(Clock.system(ZoneId.of("America/Sao_Paulo"))));
     }
 
     private static IDiaRepository.DiaComResumo encerrado(long id, String data, String entradas, String despesas,
@@ -164,6 +170,7 @@ class ExportacaoDiaServiceTest {
         when(detalheRepository.buscarFechamento(id)).thenReturn(new FechamentoValores(new BigDecimal("50.00"),
                 new BigDecimal("236.00"), new BigDecimal("231.00"), new BigDecimal("-5.00")));
         when(lancamentoRepository.listarPorDia(id)).thenReturn(List.of(vendaEstornada()));
+        when(itensVendidosService.listarPorDia(id)).thenReturn(RelacaoItensVendidos.vazia());
     }
 
     @Test
@@ -172,11 +179,13 @@ class ExportacaoDiaServiceTest {
 
         ArquivoCsv arquivo = service.exportarDetalhe("17");
 
-        InOrder ordem = inOrder(diaRepository, resumoRepository, detalheRepository, lancamentoRepository);
+        InOrder ordem = inOrder(diaRepository, resumoRepository, detalheRepository, lancamentoRepository,
+                itensVendidosService);
         ordem.verify(diaRepository).buscarPorId(17L);
         ordem.verify(resumoRepository).somarTotais(17L);
         ordem.verify(detalheRepository).buscarFechamento(17L);
         ordem.verify(lancamentoRepository).listarPorDia(17L);
+        ordem.verify(itensVendidosService).listarPorDia(17L);
         assertEquals("caixa-11-03-2026.csv", arquivo.nome());
         String csv = texto(arquivo);
         assertTrue(csv.startsWith("\uFEFFResumo do dia\r\nData;11/03/2026\r\n"), csv);
@@ -185,6 +194,37 @@ class ExportacaoDiaServiceTest {
         assertTrue(csv.endsWith("14:10;Venda;\"\";WhatsApp/Balcão;PIX;20,00;Estornada;12/03/2026 às 00:20\r\n"),
                 csv);
         verifyNoInteractions(validation);
+    }
+
+    @Test
+    void relacaoDeItensVendidosSaiNoBlocoNaOrdemRecebida() {
+        diaEncerradoComLeituras(17L);
+        when(itensVendidosService.listarPorDia(17L)).thenReturn(new RelacaoItensVendidos(List.of(
+                new ItemVendido("Marmita grande", 2, new BigDecimal("56")),
+                new ItemVendido("Água", 1, new BigDecimal("4.00"))), 3, new BigDecimal("60.00")));
+
+        String csv = texto(service.exportarDetalhe("17"));
+
+        assertTrue(csv.contains("\r\nSituação;Falta\r\n\r\nItens vendidos\r\nItem;Quantidade;Valor\r\n"
+                + "\"Marmita grande\";2;56,00\r\n\"Água\";1;4,00\r\n\r\nHorário;"), csv);
+    }
+
+    @Test
+    void relacaoVaziaNaoTemBlocoDeItensVendidos() {
+        diaEncerradoComLeituras(17L);
+
+        String csv = texto(service.exportarDetalhe("17"));
+
+        assertFalse(csv.contains("Itens vendidos"), csv);
+    }
+
+    @Test
+    void relacaoDeItensVendidosParticipaDaTransacaoDaExportacao() throws Exception {
+        Transactional relacao = ItensVendidosService.class.getMethod("listarPorDia", Long.class)
+                .getAnnotation(Transactional.class);
+
+        assertEquals(Propagation.REQUIRED, relacao.propagation());
+        assertEquals(Isolation.REPEATABLE_READ, relacao.isolation());
     }
 
     @Test
@@ -201,7 +241,8 @@ class ExportacaoDiaServiceTest {
                 () -> service.exportarDetalhe(diaId));
 
         assertEquals(DiaMensagens.DIA_NAO_ENCONTRADO, erro.getMessage());
-        verifyNoInteractions(diaRepository, resumoRepository, detalheRepository, lancamentoRepository, validation);
+        verifyNoInteractions(diaRepository, resumoRepository, detalheRepository, lancamentoRepository, validation,
+                itensVendidosService);
     }
 
     @Test
@@ -212,7 +253,7 @@ class ExportacaoDiaServiceTest {
                 () -> service.exportarDetalhe("99"));
 
         assertEquals(DiaMensagens.DIA_NAO_ENCONTRADO, erro.getMessage());
-        verifyNoInteractions(resumoRepository, detalheRepository, lancamentoRepository);
+        verifyNoInteractions(resumoRepository, detalheRepository, lancamentoRepository, itensVendidosService);
     }
 
     @Test
@@ -222,7 +263,7 @@ class ExportacaoDiaServiceTest {
         BusinessException erro = assertThrows(BusinessException.class, () -> service.exportarDetalhe("18"));
 
         assertEquals(DiaMensagens.DIA_NAO_ENCERRADO, erro.getMessage());
-        verifyNoInteractions(resumoRepository, detalheRepository, lancamentoRepository);
+        verifyNoInteractions(resumoRepository, detalheRepository, lancamentoRepository, itensVendidosService);
     }
 
     @Test

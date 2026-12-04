@@ -1,6 +1,7 @@
 package br.com.beneditofogao.business.dia;
 
 import br.com.beneditofogao.business.lancamento.LancamentoDTO;
+import br.com.beneditofogao.business.pedido.RelacaoItensVendidos;
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -15,18 +16,13 @@ import org.springframework.stereotype.Component;
 public class DetalheDiaMapper {
 
     private static final DateTimeFormatter HORA_COM_SEGUNDOS = DateTimeFormatter.ofPattern("HH:mm:ss");
-    private static final ItensVendidosTotalDTO TOTAL_VAZIO = new ItensVendidosTotalDTO(0, valor(BigDecimal.ZERO));
-
     /** Partes já lidas e calculadas pelo serviço, todas da mesma transação. */
     public record Partes(DiaModel dia, ResumoDiaDTO resumo, FechamentoValores fechamento,
                          FechamentoCalculo.Situacao situacao, List<LancamentoDTO> movimentacoes,
-                         List<PedidoDetalheDTO> pedidos) {
+                         RelacaoItensVendidos itensVendidos, List<PedidoDetalheDTO> pedidos) {
     }
 
-    /**
-     * Sem pedidos, a relação de itens vendidos é vazia e o total, zerado. A relação
-     * preenchida chega com a HU-018.
-     */
+    /** A relação de itens vendidos sai na ordem recebida, com o total pronto do serviço. */
     public DetalheDiaDTO toDto(Partes partes) {
         DiaModel dia = partes.dia();
         return new DetalheDiaDTO(
@@ -40,9 +36,20 @@ public class DetalheDiaMapper {
                 partes.resumo(),
                 fechamento(partes.fechamento(), partes.situacao()),
                 List.copyOf(partes.movimentacoes()),
-                List.of(),
-                TOTAL_VAZIO,
+                itensVendidos(partes.itensVendidos()),
+                new ItensVendidosTotalDTO(partes.itensVendidos().quantidadeTotal(),
+                        valor(partes.itensVendidos().valorTotal())),
                 List.copyOf(partes.pedidos()));
+    }
+
+    /**
+     * As linhas da relação na ordem recebida, com os valores em texto decimal. Usado
+     * também pelo CSV do detalhe, para que as duas saídas tenham as mesmas linhas.
+     */
+    static List<ItemVendidoDetalheDTO> itensVendidos(RelacaoItensVendidos relacao) {
+        return relacao.itens().stream()
+                .map(item -> new ItemVendidoDetalheDTO(item.nome(), item.quantidade(), valor(item.valor())))
+                .toList();
     }
 
     /** Os cinco campos nulos sem conferência; senão, os quatro valores e a situação. */

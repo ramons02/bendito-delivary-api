@@ -77,7 +77,8 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
                 new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/pedidos", pedido),
                 new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/pedidos/{pedido}", null),
                 new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/pedidos", null),
-                new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/pedidos/{pedido}/cancelamento", null));
+                new Rota(HttpMethod.POST, "/api/v1/dias/{dia}/pedidos/{pedido}/cancelamento", null),
+                new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/itens-vendidos", null));
     }
 
     private Long dia;
@@ -304,6 +305,21 @@ class RotasProtegidasIT extends AbstractIntegrationTest {
         assertEquals(404, chamar(restTemplate, cancelarPedidoInvalido, null).getStatusCode().value());
         assertEquals(404, chamar(restTemplate, cancelarPedidoInexistente, null).getStatusCode().value());
         assertEquals(antes, fotografia());
+    }
+
+    @Test
+    void itensVendidosSemSessaoRecebem401AntesDoDia() {
+        Rota diaInvalido = new Rota(HttpMethod.GET, "/api/v1/dias/abc/itens-vendidos", null);
+        Rota diaInexistente = new Rota(HttpMethod.GET, "/api/v1/dias/999999999/itens-vendidos", null);
+        Rota relacao = new Rota(HttpMethod.GET, "/api/v1/dias/{dia}/itens-vendidos", null);
+
+        for (Rota rota : List.of(diaInvalido, diaInexistente, relacao)) {
+            assertEquals(401, chamar(restTemplateSemSessao(), rota, null).getStatusCode().value(), rota.toString());
+        }
+
+        assertEquals(404, chamar(restTemplate, diaInvalido, null).getStatusCode().value());
+        assertEquals(404, chamar(restTemplate, diaInexistente, null).getStatusCode().value());
+        assertEquals(200, chamar(restTemplate, relacao, null).getStatusCode().value());
     }
 
     @Test

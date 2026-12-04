@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import br.com.beneditofogao.business.lancamento.ILancamentoRepository;
+import br.com.beneditofogao.business.pedido.IItensVendidosService;
 import br.com.beneditofogao.core.exceptions.FieldValidationException;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -32,13 +33,14 @@ class ExportacaoPeriodoTest {
     @Mock IResumoDiaRepository resumoRepository;
     @Mock IDetalheDiaRepository detalheRepository;
     @Mock ILancamentoRepository lancamentoRepository;
+    @Mock IItensVendidosService itensVendidosService;
 
     ExportacaoDiaService service;
 
     @BeforeEach
     void preparar() {
         service = new ExportacaoDiaService(diaRepository, new HistoricoValidation(), resumoRepository,
-                detalheRepository, lancamentoRepository,
+                detalheRepository, lancamentoRepository, itensVendidosService,
                 new ExportacaoCsvMapper(Clock.system(ZoneId.of("America/Sao_Paulo"))));
     }
 
