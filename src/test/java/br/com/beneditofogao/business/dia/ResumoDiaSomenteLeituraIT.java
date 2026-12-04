@@ -39,6 +39,7 @@ class ResumoDiaSomenteLeituraIT extends DiaIntegrationTestBase {
     private HttpResponse<String> enviar(HttpClient cliente, String endereco, String metodo) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(endereco))
                 .header("Content-Type", "application/json")
+                .header("Cookie", cabecalhoCookieSessao())
                 .method(metodo, HttpRequest.BodyPublishers.ofString("{\"valor\":\"1.00\"}"))
                 .build();
         return cliente.send(request, HttpResponse.BodyHandlers.ofString());

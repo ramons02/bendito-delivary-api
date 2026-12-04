@@ -70,6 +70,7 @@ class LancamentoSemEscritaIT extends LancamentoIntegrationTestBase {
             throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(endereco))
                 .header("Content-Type", "application/json")
+                .header("Cookie", cabecalhoCookieSessao())
                 .method(metodo, HttpRequest.BodyPublishers.ofString(CORPO))
                 .build();
         return cliente.send(request, HttpResponse.BodyHandlers.ofString());

@@ -195,6 +195,7 @@ class ExportacaoListaIT extends ExportacaoIntegrationTestBase {
         for (String metodo : List.of("POST", "PUT", "PATCH", "DELETE")) {
             HttpRequest pedido = HttpRequest.newBuilder(URI.create(url(EXPORTACAO_LISTA)))
                     .header("Content-Type", "application/json")
+                    .header("Cookie", cabecalhoCookieSessao())
                     .method(metodo, HttpRequest.BodyPublishers.ofString("{}"))
                     .build();
             HttpResponse<String> resposta = cliente.send(pedido, HttpResponse.BodyHandlers.ofString());
