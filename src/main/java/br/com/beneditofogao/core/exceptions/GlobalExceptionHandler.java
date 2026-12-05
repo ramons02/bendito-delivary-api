@@ -8,6 +8,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -18,7 +19,10 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    /** Recusa do corpo que não é JSON legível nas rotas sem tratador próprio. */
+    /**
+     * Recusa do corpo que não é JSON legível, ou que chega com um tipo de conteúdo diferente
+     * de JSON, nas rotas sem tratador próprio.
+     */
     public static final String CORPO_ILEGIVEL = "Não foi possível ler os dados enviados.";
 
     @ExceptionHandler(NegocioException.class)
@@ -75,6 +79,20 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleCorpoIlegivel(HttpMessageNotReadableException e,
                                                                  HttpServletRequest request) {
         log.warn("Corpo ilegível recusado em {} {}", request.getMethod(), request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiResponse.erro(CORPO_ILEGIVEL));
+    }
+
+    /**
+     * Corpo enviado com tipo de conteúdo que a rota não lê, como {@code text/plain}, nas rotas
+     * sem tratador próprio. Responde {@code 400} com a mesma mensagem do corpo ilegível, como
+     * já fazem a entrada, Minha conta, as contas e a marca, em vez de cair no erro interno. O
+     * log fica em uma linha, sem a pilha e sem o conteúdo do corpo.
+     */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTipoNaoSuportado(HttpMediaTypeNotSupportedException e,
+                                                                    HttpServletRequest request) {
+        log.warn("Tipo de conteúdo não suportado recusado em {} {}", request.getMethod(),
+            request.getRequestURI());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiResponse.erro(CORPO_ILEGIVEL));
     }
 
