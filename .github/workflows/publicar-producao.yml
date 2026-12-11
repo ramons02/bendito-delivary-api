@@ -1,0 +1,105 @@
+name: Publicar a produção
+
+# Cada envio para a main roda os testes, publica a imagem no ghcr.io e pede ao
+# publicar.sh da VPS a troca pela imagem nova, identificada pelo resumo sha256.
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: publicar-producao
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  testes:
+    uses: ./.github/workflows/testes-api.yml
+
+  imagem:
+    needs: testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      imagem: ghcr.io/ramons02/bendito-delivary-api@${{ steps.construcao.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Entrar no registro de imagens
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Montar a marca e os rótulos da imagem
+        id: marcas
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/ramons02/bendito-delivary-api
+          tags: |
+            type=sha,format=long,prefix=sha-
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Construir e publicar a imagem
+        id: construcao
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          tags: ${{ steps.marcas.outputs.tags }}
+          labels: ${{ steps.marcas.outputs.labels }}
+
+      - name: Escrever a imagem no resumo da execução
+        env:
+          RESUMO: ${{ steps.construcao.outputs.digest }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          {
+            echo "Imagem: ghcr.io/ramons02/bendito-delivary-api@${RESUMO}"
+            echo "Commit: ${COMMIT}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publicacao:
+    needs: imagem
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: producao
+    steps:
+      - name: Gravar a chave da publicação e o known_hosts da VPS
+        env:
+          VPS_CHAVE_PUBLICACAO: ${{ secrets.VPS_CHAVE_PUBLICACAO }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/vps"
+          printf '%s\n' "$VPS_CHAVE_PUBLICACAO" > "$RUNNER_TEMP/vps/chave"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/vps/known_hosts"
+          chmod 600 "$RUNNER_TEMP/vps/chave" "$RUNNER_TEMP/vps/known_hosts"
+
+      - name: Pedir a publicação ao publicar.sh da VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          IMAGEM: ${{ needs.imagem.outputs.imagem }}
+        run: |
+          if [[ ! "$IMAGEM" =~ ^ghcr\.io/ramons02/bendito-delivary-api@sha256:[0-9a-f]{64}$ ]]; then
+            echo "Imagem sem resumo sha256. Nada foi pedido à VPS."
+            exit 2
+          fi
+          ssh -i "$RUNNER_TEMP/vps/chave" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/vps/known_hosts" \
+            -o BatchMode=yes \
+            -o ConnectTimeout=30 \
+            "deploy@$VPS_HOST" "publicar $IMAGEM"
+
+      - name: Apagar a chave e o known_hosts
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/vps"
