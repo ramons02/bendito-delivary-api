@@ -94,6 +94,7 @@ O que cada código do `publicar.sh` deixa na VPS:
 | `2` | `Informe a imagem pelo resumo sha256.` | Nada feito |
 | `3` | `O outro sistema não respondeu. Nada foi feito.` | Nada feito |
 | `4` | `A versão nova não respondeu. A anterior voltou.` | Versão anterior no ar; migrations novas continuam aplicadas |
+| `4` | `A versão nova não respondeu. Não há versão anterior: a API ficou parada.` | Sem versão anterior para voltar (primeira publicação, ou a mesma imagem repetida sem anterior): API parada até a próxima publicação verde |
 | `5` | `O outro sistema parou de responder. A anterior voltou.` | Versão anterior no ar |
 | `6` | `A cópia antes da publicação falhou. Nada foi trocado.` | Versão anterior, nada trocado |
 
