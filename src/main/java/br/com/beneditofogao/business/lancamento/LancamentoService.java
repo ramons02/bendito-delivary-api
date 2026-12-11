@@ -72,6 +72,12 @@ public class LancamentoService
     @Override
     @Transactional
     public LancamentoDTO registrarVenda(String diaId, LancamentoDTO entrada) {
+        return registrarVenda(diaId, entrada, OrigemLancamento.MANUAL);
+    }
+
+    @Override
+    @Transactional
+    public LancamentoDTO registrarVenda(String diaId, LancamentoDTO entrada, OrigemLancamento origem) {
         LancamentoDTO dados = entrada == null ? new LancamentoDTO() : entrada;
         validation.validarVenda(dados);
 
@@ -92,7 +98,7 @@ public class LancamentoService
             lancamento.setTroco(recebido.subtract(lancamento.getValor()));
         }
         lancamento.setDescricao(validation.normalizarDescricao(dados.getDescricao()));
-        lancamento.setOrigem(OrigemLancamento.MANUAL);
+        lancamento.setOrigem(origem);
         lancamento.setRegistradoEm(OffsetDateTime.now(relogio).withNano(0));
 
         return mapper.toDto(repository.inserir(lancamento));

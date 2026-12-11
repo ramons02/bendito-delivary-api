@@ -3,6 +3,8 @@ package br.com.beneditofogao.business.cardapio;
 import br.com.beneditofogao.core.repositories.AbstractRepository;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -57,8 +59,43 @@ public class ItemCardapioRepositoryImpl extends AbstractRepository<ItemCardapioM
     }
 
     @Override
+    public boolean existeNomeIgual(String nome, Long idIgnorado) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM item_cardapio
+                     WHERE lower(nome) = lower(?)
+                       AND (CAST(? AS BIGINT) IS NULL OR id <> ?)
+                )
+                """, Boolean.class, nome, idIgnorado, idIgnorado));
+    }
+
+    @Override
+    public void definirAtivo(Long id, boolean ativo) {
+        jdbc.update("UPDATE item_cardapio SET ativo = ? WHERE id = ?", ativo, id);
+    }
+
+    /** Grava só o nome e o preço: a situação do item não muda na alteração. */
+    @Override
     public void atualizar(ItemCardapioModel item) {
         jdbc.update("UPDATE item_cardapio SET nome = ?, preco = ? WHERE id = ?",
                 item.getNome(), item.getPreco(), item.getId());
+    }
+
+    @Override
+    public List<ItemCardapioModel> listarPorIdsParaPedido(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query(connection -> {
+            var ps = connection.prepareStatement("""
+                    SELECT id, nome, preco, ativo, data_hora_criacao
+                      FROM item_cardapio
+                     WHERE id = ANY(?)
+                     ORDER BY id
+                       FOR SHARE
+                    """);
+            ps.setArray(1, connection.createArrayOf("bigint", ids.toArray()));
+            return ps;
+        }, getRowMapper());
     }
 }

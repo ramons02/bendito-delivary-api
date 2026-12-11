@@ -10,7 +10,15 @@ public interface ILancamentoService extends IGenericService<LancamentoDTO> {
      */
     LancamentoDTO registrar(String diaId, LancamentoDTO entrada);
 
+    /** Venda da rota de lançamentos, com origem {@link OrigemLancamento#MANUAL}. */
     LancamentoDTO registrarVenda(String diaId, LancamentoDTO entrada);
+
+    /**
+     * Venda com a origem informada: mesma validação, guarda do dia, troco e relógio da
+     * venda manual. O pedido chama com {@link OrigemLancamento#PEDIDO}, dentro
+     * da transação dele.
+     */
+    LancamentoDTO registrarVenda(String diaId, LancamentoDTO entrada, OrigemLancamento origem);
 
     /** Grava uma saída já validada. Só é chamado por {@link #registrar}. */
     LancamentoDTO registrarSaida(String diaId, LancamentoDTO entrada);

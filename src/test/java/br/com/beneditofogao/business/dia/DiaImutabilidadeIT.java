@@ -27,8 +27,11 @@ class DiaImutabilidadeIT extends DiaIntegrationTestBase {
     void oRecursoDoDiaSoExpoeLeituraEEncerramento() {
         Map<RequestMappingInfo, ?> rotasDoDia = mapeamentos.getHandlerMethods().entrySet().stream()
                 .filter(entrada -> entrada.getKey().getPatternValues().stream()
+                        // Lançamentos e pedidos são recursos próprios dentro do dia, com
+                        // as regras de escrita deles; aqui conta só o recurso do dia.
                         .anyMatch(padrao -> padrao.startsWith("/api/v1/dias")
-                                && !padrao.contains("/lancamentos")))
+                                && !padrao.contains("/lancamentos")
+                                && !padrao.contains("/pedidos")))
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 
         Set<String> padroes = rotasDoDia.keySet().stream()
@@ -36,10 +39,12 @@ class DiaImutabilidadeIT extends DiaIntegrationTestBase {
                 .collect(Collectors.toSet());
         // O resumo da HU-006 é só leitura e entra na lista como GET. A conferência da
         // HU-008 é POST por levar o valor contado no corpo, mas só lê e nunca grava. O
-        // detalhe do dia encerrado da HU-010 é só leitura e entra como GET.
+        // detalhe do dia encerrado da HU-010 é só leitura e entra como GET, assim como as
+        // duas exportações em CSV da HU-011 e a relação de itens vendidos, também só leitura.
         assertEquals(Set.of("/api/v1/dias/atual", "/api/v1/dias/atual/encerrar",
                 "/api/v1/dias/atual/conferir", "/api/v1/dias/encerrados", "/api/v1/dias/{diaId}/resumo",
-                "/api/v1/dias/{diaId}/detalhe"),
+                "/api/v1/dias/{diaId}/detalhe", "/api/v1/dias/encerrados/exportacao",
+                "/api/v1/dias/{diaId}/exportacao", "/api/v1/dias/{diaId}/itens-vendidos"),
                 padroes);
 
         for (Map.Entry<RequestMappingInfo, ?> rota : rotasDoDia.entrySet()) {

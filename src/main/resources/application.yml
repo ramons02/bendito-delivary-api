@@ -20,3 +20,25 @@ cors:
 # Fuso do restaurante, usado para decidir a data de início e o aviso de dia anterior.
 app:
   fuso: ${APP_FUSO:America/Sao_Paulo}
+
+# Contas iniciais do administrador (HU-013 e HU-024). As contas ficam na tabela conta_admin; estas
+# variáveis só criam as contas iniciais, na subida com o banco sem nenhuma conta. Nesse caso, sem
+# ADMIN_USUARIO e ADMIN_SENHA_HASH, ou com o resumo fora do formato, a API não inicia. Com o banco
+# já com contas, são ignoradas e podem ser retiradas. ADMIN_SENHA_HASH é secreta: o resumo BCrypt
+# da senha, nunca a senha.
+admin:
+  usuario: ${ADMIN_USUARIO:}
+  senha-hash: ${ADMIN_SENHA_HASH:}
+  # Outros administradores, opcional: usuario:resumo separados por ";". ADMIN_CONTAS_EXTRAS é secreta.
+  contas-extras: ${ADMIN_CONTAS_EXTRAS:}
+
+# Sessão de SESSAO_HORAS desde a entrada, sem renovar. SESSAO_COOKIE_SEGURO=false só no
+# desenvolvimento local em http.
+sessao:
+  horas: ${SESSAO_HORAS:8}
+  cookie-seguro: ${SESSAO_COOKIE_SEGURO:true}
+
+# Bloqueio global do login depois de LOGIN_MAX_TENTATIVAS erros seguidos.
+login:
+  max-tentativas: ${LOGIN_MAX_TENTATIVAS:5}
+  bloqueio-segundos: ${LOGIN_BLOQUEIO_SEGUNDOS:30}

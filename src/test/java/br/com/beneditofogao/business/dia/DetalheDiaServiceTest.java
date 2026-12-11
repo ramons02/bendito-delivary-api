@@ -17,6 +17,10 @@ import br.com.beneditofogao.business.lancamento.ILancamentoService;
 import br.com.beneditofogao.business.lancamento.LancamentoDTO;
 import br.com.beneditofogao.business.lancamento.LancamentoService;
 import br.com.beneditofogao.business.lancamento.MovimentacoesDiaDTO;
+import br.com.beneditofogao.business.pedido.IItensVendidosService;
+import br.com.beneditofogao.business.pedido.ItemVendido;
+import br.com.beneditofogao.business.pedido.ItensVendidosService;
+import br.com.beneditofogao.business.pedido.RelacaoItensVendidos;
 import br.com.beneditofogao.core.exceptions.BusinessException;
 import br.com.beneditofogao.core.exceptions.EntidadeNaoEncontradaException;
 import java.lang.reflect.Method;
@@ -47,13 +51,14 @@ class DetalheDiaServiceTest {
     @Mock IResumoDiaService resumoService;
     @Mock IDetalheDiaRepository repository;
     @Mock ILancamentoService lancamentoService;
+    @Mock IItensVendidosService itensVendidosService;
 
     DetalheDiaService service;
 
     @BeforeEach
     void preparar() {
         service = new DetalheDiaService(diaRepository, resumoService, repository, lancamentoService,
-                new DetalheDiaMapper());
+                itensVendidosService, new DetalheDiaMapper());
     }
 
     private static DiaModel dia(Long id, EstadoDia estado) {
@@ -96,6 +101,7 @@ class DetalheDiaServiceTest {
         when(repository.buscarFechamento(id)).thenReturn(valores);
         when(lancamentoService.listar(id.toString()))
                 .thenReturn(new MovimentacoesDiaDTO(id, "ENCERRADO", movimentacoes));
+        when(itensVendidosService.listarPorDia(id)).thenReturn(RelacaoItensVendidos.vazia());
         when(repository.listarPedidos(id)).thenReturn(List.of());
     }
 
@@ -128,11 +134,12 @@ class DetalheDiaServiceTest {
 
         service.obterDetalhe("17");
 
-        InOrder ordem = inOrder(diaRepository, resumoService, repository, lancamentoService);
+        InOrder ordem = inOrder(diaRepository, resumoService, repository, lancamentoService, itensVendidosService);
         ordem.verify(diaRepository).buscarPorId(17L);
         ordem.verify(resumoService).obterResumo("17");
         ordem.verify(repository).buscarFechamento(17L);
         ordem.verify(lancamentoService).listar("17");
+        ordem.verify(itensVendidosService).listarPorDia(17L);
         ordem.verify(repository).listarPedidos(17L);
     }
 
@@ -195,11 +202,41 @@ class DetalheDiaServiceTest {
     }
 
     @Test
+    void itensVendidosEPedidosVemDasLeiturasNaOrdemRecebidaComOTotalPronto() {
+        diaEncerrado(17L, fechamento("0", "0", "0", "0"), List.of());
+        when(itensVendidosService.listarPorDia(17L)).thenReturn(new RelacaoItensVendidos(List.of(
+                new ItemVendido("Marmita grande", 2, new BigDecimal("56")),
+                new ItemVendido("Marmita pequena", 1, new BigDecimal("20.00"))), 3, new BigDecimal("76")));
+        List<PedidoDetalheDTO> pedidos = List.of(
+                new PedidoDetalheDTO(3L, 3, "2026-12-01T12:10:00-03:00", "Carla", 1, "PIX", "28.00", true),
+                new PedidoDetalheDTO(1L, 1, "2026-12-01T12:00:00-03:00", "Ana", 2, "PIX", "56.00", false));
+        when(repository.listarPedidos(17L)).thenReturn(pedidos);
+
+        DetalheDiaDTO detalhe = service.obterDetalhe("17");
+
+        assertEquals(List.of(new ItemVendidoDetalheDTO("Marmita grande", 2, "56.00"),
+                new ItemVendidoDetalheDTO("Marmita pequena", 1, "20.00")), detalhe.itensVendidos());
+        assertEquals(new ItensVendidosTotalDTO(3, "76.00"), detalhe.itensVendidosTotal());
+        assertEquals(pedidos, detalhe.pedidos());
+    }
+
+    @Test
+    void relacaoDeItensVendidosParticipaDaTransacaoDoDetalhe() throws Exception {
+        Transactional relacao = ItensVendidosService.class.getMethod("listarPorDia", Long.class)
+                .getAnnotation(Transactional.class);
+
+        assertEquals(Propagation.REQUIRED, relacao.propagation());
+        assertEquals(Isolation.REPEATABLE_READ, relacao.isolation());
+        assertTrue(relacao.readOnly());
+    }
+
+    @Test
     void zerosAEsquerdaSaoODia17() {
         when(diaRepository.buscarPorId(17L)).thenReturn(Optional.of(dia(17L, EstadoDia.ENCERRADO)));
         when(resumoService.obterResumo(anyString())).thenReturn(resumo(17L));
         when(repository.buscarFechamento(17L)).thenReturn(FechamentoValores.semConferencia());
         when(lancamentoService.listar(anyString())).thenReturn(new MovimentacoesDiaDTO(17L, "ENCERRADO", List.of()));
+        when(itensVendidosService.listarPorDia(17L)).thenReturn(RelacaoItensVendidos.vazia());
         when(repository.listarPedidos(17L)).thenReturn(List.of());
 
         assertEquals(17L, service.obterDetalhe("017").diaId());
@@ -214,7 +251,7 @@ class DetalheDiaServiceTest {
                 () -> service.obterDetalhe("99"));
 
         assertEquals(DiaMensagens.DIA_NAO_ENCONTRADO, ex.getMessage());
-        verifyNoInteractions(resumoService, repository, lancamentoService);
+        verifyNoInteractions(resumoService, repository, lancamentoService, itensVendidosService);
     }
 
     @ParameterizedTest
@@ -225,7 +262,7 @@ class DetalheDiaServiceTest {
                 () -> service.obterDetalhe(diaId));
 
         assertEquals(DiaMensagens.DIA_NAO_ENCONTRADO, ex.getMessage());
-        verifyNoInteractions(diaRepository, resumoService, repository, lancamentoService);
+        verifyNoInteractions(diaRepository, resumoService, repository, lancamentoService, itensVendidosService);
     }
 
     @Test
@@ -241,7 +278,7 @@ class DetalheDiaServiceTest {
         BusinessException ex = assertThrows(BusinessException.class, () -> service.obterDetalhe("18"));
 
         assertEquals(DiaMensagens.DIA_NAO_ENCERRADO, ex.getMessage());
-        verifyNoInteractions(resumoService, repository, lancamentoService);
+        verifyNoInteractions(resumoService, repository, lancamentoService, itensVendidosService);
     }
 
     @Test
@@ -293,6 +330,7 @@ class DetalheDiaServiceTest {
         when(resumoService.obterResumo("17")).thenReturn(resumo(17L));
         when(repository.buscarFechamento(17L)).thenReturn(FechamentoValores.semConferencia());
         when(lancamentoService.listar("17")).thenReturn(new MovimentacoesDiaDTO(17L, "ENCERRADO", List.of()));
+        when(itensVendidosService.listarPorDia(17L)).thenReturn(RelacaoItensVendidos.vazia());
         when(repository.listarPedidos(17L)).thenReturn(List.of());
 
         assertNull(service.obterDetalhe("17").encerradoEm());

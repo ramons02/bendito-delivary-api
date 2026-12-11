@@ -21,8 +21,8 @@ class LancamentoPersistenciaIT extends LancamentoIntegrationTestBase {
         assertFalse(resposta.getBody().isEstornado());
         assertNull(resposta.getBody().getEstornadoEm());
 
-        // Um cliente novo, sem estado da requisição anterior, lê o mesmo banco.
-        TestRestTemplate novoCliente = new TestRestTemplate();
+        // Um cliente novo, sem estado da requisição anterior e com a mesma sessão, lê o mesmo banco.
+        TestRestTemplate novoCliente = comCookie(codigoSessao);
         DiaDTO depois = novoCliente.getForEntity(url(ATUAL), DiaDTO.class).getBody();
 
         assertNotNull(depois);

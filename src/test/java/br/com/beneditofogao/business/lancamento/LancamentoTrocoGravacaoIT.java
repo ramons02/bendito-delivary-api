@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import br.com.beneditofogao.business.dia.DiaDTO;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 
 class LancamentoTrocoGravacaoIT extends LancamentoIntegrationTestBase {
@@ -61,8 +60,8 @@ class LancamentoTrocoGravacaoIT extends LancamentoIntegrationTestBase {
         corpo.put("valorRecebido", "100.00");
         registrar(dia.getId(), corpo);
 
-        // Um cliente novo, sem estado da requisição anterior, lê o mesmo banco.
-        DiaDTO depois = new TestRestTemplate().getForEntity(url(ATUAL), DiaDTO.class).getBody();
+        // Um cliente novo, sem estado da requisição anterior e com a mesma sessão, lê o mesmo banco.
+        DiaDTO depois = comCookie(codigoSessao).getForEntity(url(ATUAL), DiaDTO.class).getBody();
 
         assertNotNull(depois);
         assertEquals(1L, depois.getTotalLancamentos());
