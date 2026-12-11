@@ -1,10 +1,10 @@
 name: Testes da API
 
+# O envio para a main não dispara este fluxo: ele é chamado pelo publicar-producao.yml.
 on:
   pull_request:
     branches: [main, dev]
-  push:
-    branches: [main]
+  workflow_call:
 
 jobs:
   testes:
@@ -18,6 +18,9 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: maven
+
+      - name: Conferir a forma do fluxo de publicação da produção
+        run: bash .github/testes/testar-publicar-producao.sh
 
       - name: Rodar testes unitários e de integração com PostgreSQL real
         run: mvn --batch-mode verify

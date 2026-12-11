@@ -69,7 +69,37 @@ Toda implementação ou correção entra com testes, como define o Artigo XI:
 * ponta a ponta da API, com PostgreSQL real
 * de tela, com Playwright, no repositório do front-end
 
-A esteira do GitHub Actions, em `.github/workflows/testes-api.yml`, roda `mvn verify` com Java 25 e PostgreSQL em container a cada pedido de merge e a cada envio para `main`.
+A esteira do GitHub Actions, em `.github/workflows/testes-api.yml`, roda `mvn verify` com Java 25 e PostgreSQL em container a cada pedido de merge. No envio para `main` ela é chamada pelo fluxo de publicação da produção, descrito abaixo. Ela também roda `.github/testes/testar-publicar-producao.sh`, que lê o fluxo de publicação como texto e confere a sua forma.
+
+## Imagem e publicação da produção
+
+A homologação não muda: a `dev` segue publicada no Render. A produção sai da `main` e roda numa VPS, atrás de `https://91-90-80-167.sslip.io`.
+
+Cada envio para `main` dispara o fluxo `Publicar a produção`, em `.github/workflows/publicar-producao.yml`, no grupo de concorrência `publicar-producao`: um segundo envio espera o primeiro terminar, sem cancelá-lo. São três jobs, nesta ordem:
+
+1. `testes`: chama o `testes-api.yml` e roda a suíte inteira.
+2. `imagem`: constrói o `Dockerfile` deste repositório e publica `ghcr.io/ramons02/bendito-delivary-api` com a marca `sha-<commit>` e o rótulo `org.opencontainers.image.revision`. A imagem segue adiante pelo resumo (`ghcr.io/ramons02/bendito-delivary-api@sha256:<resumo>`), que aparece no resumo da execução.
+3. `publicacao`: no environment `producao`, entra por SSH na conta `deploy` da VPS e pede `publicar <imagem>` ao `publicar.sh`. O código de saída dele volta pelo `ssh`: qualquer valor diferente de `0` deixa o fluxo vermelho. A chave e o `known_hosts` ficam em arquivos `600` na pasta temporária do executor e são apagados ao fim, em sucesso ou falha.
+
+O pacote no `ghcr.io` é público, como o repositório, para a VPS baixar a imagem sem senha. Na primeira publicação ele nasce privado: o responsável troca a visibilidade e repete o job `publicacao`.
+
+O environment `producao` aceita só a `main` e não tem revisores: promover para `main` é a aprovação. Os segredos dele, cadastrados só pelo responsável, são `VPS_CHAVE_PUBLICACAO`, `VPS_HOST` e `VPS_KNOWN_HOSTS`. O fluxo os lê por variável de ambiente e nunca os mostra.
+
+O que cada código do `publicar.sh` deixa na VPS:
+
+| Código | Mensagem | Produção |
+|---|---|---|
+| `0` | `Publicado: <resumo> (commit <commit>).` | Versão nova no ar |
+| `1` | erro de execução, por exemplo a imagem não baixou | Versão anterior, nada trocado |
+| `2` | `Informe a imagem pelo resumo sha256.` | Nada feito |
+| `3` | `O outro sistema não respondeu. Nada foi feito.` | Nada feito |
+| `4` | `A versão nova não respondeu. A anterior voltou.` | Versão anterior no ar; migrations novas continuam aplicadas |
+| `5` | `O outro sistema parou de responder. A anterior voltou.` | Versão anterior no ar |
+| `6` | `A cópia antes da publicação falhou. Nada foi trocado.` | Versão anterior, nada trocado |
+
+Antes de trocar a imagem, o `publicar.sh` faz uma cópia local do banco na VPS, guardando as três mais recentes. Na subida, o Flyway da imagem nova aplica as migrations que ainda não estão no banco, sobre os dados existentes: o banco não é recriado nem esvaziado. A volta à imagem anterior troca só a imagem; desfazer dados é pela restauração da cópia de antes da publicação, por decisão do responsável.
+
+Ordem da promoção: primeiro a `dev` para `main` neste repositório, depois de o fluxo `Publicar a produção` terminar verde, a `dev` para `main` no `bendito-delivary-app`. Os roteiros da VPS ficam no `bendito-delivary-infra`.
 
 ## Configuração
 
